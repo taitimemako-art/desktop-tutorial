@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>มอนฟิต</title>
+<meta name="claude:search" content="MonFit (มอนฟิต), a Thai virtual-pet fitness and calorie tracker. You log Thai meals, workouts and water; an original pixel monster in a toy device hatches and evolves along four branches depending on what you ate and how you trained. Has a daily calorie budget, macros, five daily missions, an evolution tree, history charts and weight log. Bright yellow and cobalt toy look. Similar to a 90s digital pet, tamagotchi or habit game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Chakra+Petch:wght@600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>มอนฟิต</h1>
+  <nav id="nav" aria-label="เมนูหลัก" hidden></nav>
+</header>
+<p id="status" class="status" role="status" hidden></p>
+<main id="main">
+  <section class="device" id="device" aria-label="เครื่องเลี้ยงมอน">
+    <div class="shell">
+      <div class="plate"><b id="dName">มอนฟิต</b><span id="dForm">กำลังปลุกมอน…</span></div>
+      <div class="lcd"><canvas id="lcd" role="img" aria-label="มอนของคุณ"></canvas></div>
+      <div class="exp" id="dExp"></div>
+      <div class="keys" id="keys"></div>
+    </div>
+  </section>
+  <div id="view" class="view"></div>
+</main>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
