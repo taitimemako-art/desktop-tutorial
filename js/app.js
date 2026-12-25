@@ -7,7 +7,7 @@
   const n1 = (v) => (Math.round(v * 10) / 10).toLocaleString('en-US');
   const pct = (a, b) => Math.max(0, Math.min(100, b ? (a / b) * 100 : 0));
   const img = (name) => `<img class="px" src="${icoUrl(name)}" alt="">`;
-  const mimg = (form, sil) => `<img class="px" src="${monUrl(form, sil)}" alt="">`;
+  const mimg = (form, sil) => `<img class="${MF.spr.skinned(form) ? '' : 'px'}" src="${monUrl(form, sil)}" alt="">`;
   const dstr = (k, o = { weekday: 'short', day: 'numeric', month: 'short' }) => MF.parseKey(k).toLocaleDateString('th-TH', o);
   // "1 จาน" × 1.5 → "1.5 จาน", "100 ก." × 2 → "200 ก."
   const amount = (q, unit) => { const m = /^(\d+)(.*)$/.exec(unit); return m ? n1(q * m[1]) + m[2] : q === 1 ? unit : `${n1(q)} × ${unit}`; };
@@ -88,8 +88,8 @@
     saveBoth(); const F = MF.forms[r.to], el = r.el, reborn = r.to === 'egg';
     const share = Math.round(r.share[el] * 100), stage = F.stage;
     const why = reborn ? `รุ่นที่ ${main.mon.gen} เริ่มต้นใหม่ ร่างที่เคยเจอยังอยู่ในสมุด` : stage < 2 || F.el === 'all' ? '' : `ธาตุ${MF.elements[el].name}สะสม ${share}% จาก${MF.elements[el].how}`;
-    openSheet(reborn ? 'ออกไข่ใบใหม่' : 'วิวัฒนาการ', `<div class="stage"><canvas id="morph" role="img" aria-label="${esc(F.name)}"></canvas></div>
-      <div class="big" id="morphText" style="visibility:hidden"><span class="soft">${MF.stages[stage]}${r.isNew ? ' · ร่างใหม่ในสมุด' : ''}</span><h3>${esc(F.name)}</h3><p>${esc(F.desc)}</p>${why ? `<p class="soft">${esc(why)}</p>` : ''}
+    openSheet(reborn ? 'ออกไข่ใบใหม่' : 'วิวัฒนาการ', `<div class="stage"><canvas id="morph" role="img" aria-label="${esc(MF.formName(r.to))}"></canvas></div>
+      <div class="big" id="morphText" style="visibility:hidden"><span class="soft">${MF.stages[stage]}${r.isNew ? ' · ร่างใหม่ในสมุด' : ''}</span><h3>${esc(MF.formName(r.to))}</h3>${MF.spr.skins[r.to] ? '' : `<p>${esc(F.desc)}</p>`}${why ? `<p class="soft">${esc(why)}</p>` : ''}
       <button class="btn go wide" data-act="close">ไปต่อด้วยกัน</button></div>`, 'evo');
     stopMorph = MF.morph($('morph'), r.from, r.to, () => { const x = $('morphText'); if (x) x.style.visibility = 'visible'; });
     render();
@@ -106,8 +106,8 @@
   }
   function renderDevice() {
     const mon = main ? main.mon : { form: 'egg', name: ui.draft.name || 'มอนของคุณ', gen: 1, exp: 0 }, F = MF.forms[mon.form];
-    $('dName').textContent = mon.name; $('dForm').textContent = main ? `${F.name}${mon.gen > 1 ? ' รุ่น ' + mon.gen : ''}` : 'รอฟัก';
-    $('lcd').setAttribute('aria-label', `${mon.name} ${F.name} ${{ hungry: 'กำลังหิว', full: 'อิ่มแปล้', happy: 'อารมณ์ดี', ok: 'สบายดี' }[mood()]}`);
+    $('dName').textContent = mon.name; $('dForm').textContent = main ? `${MF.formName(mon.form)}${mon.gen > 1 ? ' รุ่น ' + mon.gen : ''}` : 'รอฟัก';
+    $('lcd').setAttribute('aria-label', `${mon.name} ${MF.formName(mon.form)} ${{ hungry: 'กำลังหิว', full: 'อิ่มแปล้', happy: 'อารมณ์ดี', ok: 'สบายดี' }[mood()]}`);
     const need = MF.need[F.stage], ready = main && MF.canEvolve(mon);
     $('dExp').innerHTML = !main ? '<div><span>กรอกข้อมูลเพื่อเริ่มฟักไข่</span></div>' : ready
       ? `<button class="evo" data-act="evolve">${F.stage === 0 ? 'ไข่กำลังแตก แตะเลย' : F.stage === 4 ? 'พร้อมออกไข่ใบใหม่' : 'วิวัฒนาการได้แล้ว!'}</button>`
@@ -170,13 +170,13 @@
         <button class="btn go wide" data-act="train">เพิ่มการฝึก</button></section>`;
     },
     evolve() {
-      const mon = main.mon, fc = forecast(), cell = (f, cls = '') => { const F = MF.forms[f], got = main.book[f]; return `<button class="fm ${cls} ${got ? '' : 'off'} ${mon.form === f ? 'now' : fc.form === f ? 'next' : ''}" data-act="form" data-v="${f}">${formImg(f)}<span>${got ? (BR[f] || [F.name]).map((x) => `<span>${x}</span>`).join('') : '???'}</span></button>`; };
+      const mon = main.mon, fc = forecast(), cell = (f, cls = '') => { const got = main.book[f]; return `<button class="fm ${cls} ${got ? '' : 'off'} ${mon.form === f ? 'now' : fc.form === f ? 'next' : ''}" data-act="form" data-v="${f}">${formImg(f)}<span>${got ? ((!(MF.spr.skins[f] || {}).name && BR[f]) || [MF.formName(f)]).map((x) => `<span>${esc(x)}</span>`).join('') : '???'}</span></button>`; };
       return `<section class="card span"><div class="head"><h2>ทางที่กำลังโต</h2><span>${MF.canEvolve(mon) ? 'พร้อมแล้ว' : `อีก ${n0(MF.needOf(mon) - mon.exp)} EXP`}</span></div><p style="margin-bottom:14px">${fc.text}</p>${elRows(mon.stats)}</section>
       <section class="card span"><div class="head"><h2>สมุดวิวัฒนาการ</h2><span>${Object.keys(main.book).length} / ${Object.keys(MF.forms).length} ร่าง</span></div>
         <div class="tree">${MF.EL.map((k) => `<h3>${img(k)}${MF.elements[k].name}</h3>`).join('')}
         ${[2, 3, 4].map((s) => `<div class="st">${MF.stages[s]}</div>${MF.EL.map((k) => cell(k + (s - 1))).join('')}`).join('')}
         <div class="st">จุดเริ่มต้น และร่างในตำนาน</div>${cell('egg')}${cell('puff')}${cell('sun')}</div>
-        <p class="soft" style="margin-top:14px">ทุกครั้งที่เปลี่ยนร่าง ธาตุจะเริ่มนับใหม่ จึงย้ายสายได้ทุกขั้น</p></section>`;
+        <p class="soft" style="margin-top:14px">ทุกครั้งที่เปลี่ยนร่าง ธาตุจะเริ่มนับใหม่ จึงย้ายสายได้ทุกขั้น</p><button class="btn go wide" style="margin-top:14px" data-act="skins">ใส่รูปและชื่อมอนเอง</button></section>`;
     },
     stats() {
       const ks = Array.from({ length: 14 }, (_, i) => MF.addDays(today(), i - 13)), g = goals(), rows = ks.map((k) => ({ k, ...MF.totals(dayOf(k)) })), on = rows.filter((x) => x.n);
@@ -330,7 +330,7 @@
   function formSheet(f) {
     const F = MF.forms[f], got = main.book[f];
     const how = F.stage === 0 ? 'ออกจากร่างสุดยอดเมื่อ EXP ครบ' : F.stage === 1 ? 'ฟักจากไข่ปริศนา' : F.el === 'all' ? 'จากร่างโต ให้พลัง วายุ และพฤกษา อย่างละ 20% ขึ้นไป ขนมไม่เกิน 20% และลืมดูแลไม่เกิน 2 วัน' : `จาก${MF.stages[F.stage - 1]}ร่างไหนก็ได้ ให้ธาตุ${MF.elements[F.el].name}นำ ด้วย${MF.elements[F.el].how}`;
-    openSheet(got ? F.name : 'ร่างที่ยังไม่เจอ', `<div class="stage">${mimg(f, got ? '' : '#0f1552')}</div><div class="big"><span class="soft">${F.el === 'all' ? 'ร่างในตำนาน' : MF.stages[F.stage]}${got ? ` · เจอเมื่อ ${dstr(got)}` : ''}</span>${got ? `<p>${F.desc}</p>` : ''}<p><b>วิธีได้:</b> ${how}</p></div>`);
+    openSheet(got ? MF.formName(f) : 'ร่างที่ยังไม่เจอ', `<div class="stage">${mimg(f, got ? '' : '#0f1552')}</div><div class="big"><span class="soft">${F.el === 'all' ? 'ร่างในตำนาน' : MF.stages[F.stage]}${got ? ` · เจอเมื่อ ${dstr(got)}` : ''}</span>${got && !MF.spr.skins[f] ? `<p>${F.desc}</p>` : ''}<p><b>วิธีได้:</b> ${how}</p></div><button class="btn" data-act="skin" data-v="${f}">เปลี่ยนรูปและชื่อร่างนี้</button>`);
   }
   function summary(r) {
     const X = {
@@ -338,8 +338,37 @@
       low: ['เมื่อวานกินน้อยไป', 'มอนท้องร้องทั้งคืน การกินน้อยเกินไปไม่ได้ EXP วันนี้กินให้ถึงเป้านะ'], over: ['เมื่อวานกินเกินเป้า', 'ธาตุขนม +8 ไม่เป็นไร วันนี้เริ่มใหม่ได้'],
       none: ['มอนคิดถึง', `ไม่มีบันทึก ${r.gap} วัน มอนรออยู่ เริ่มจากมื้อล่าสุดก็พอ`],
     }[r.kind];
-    openSheet(X[0], `<div class="stage"><img class="px" src="${MF.spr.mon(main.mon.form, r.kind === 'good' ? 'happy' : r.kind === 'low' || r.kind === 'none' ? 'sad' : 'open', r.kind === 'low' || r.kind === 'none' ? 'sad' : 'smile').toDataURL()}" alt=""></div><div class="big"><p>${X[1]}</p>${r.kind === 'none' ? '' : `<p class="soft">${dstr(r.date)}: กิน ${n0(r.kcal)} จาก ${n0(r.budget)} kcal · ขยับ ${r.min} นาที</p>`}<button class="btn go wide" data-act="close">เริ่มวันนี้</button></div>`);
+    openSheet(X[0], `<div class="stage"><img class="${MF.spr.skinned(main.mon.form) ? '' : 'px'}" src="${MF.spr.mon(main.mon.form, r.kind === 'good' ? 'happy' : r.kind === 'low' || r.kind === 'none' ? 'sad' : 'open', r.kind === 'low' || r.kind === 'none' ? 'sad' : 'smile').toDataURL()}" alt=""></div><div class="big"><p>${X[1]}</p>${r.kind === 'none' ? '' : `<p class="soft">${dstr(r.date)}: กิน ${n0(r.kcal)} จาก ${n0(r.budget)} kcal · ขยับ ${r.min} นาที</p>`}<button class="btn go wide" data-act="close">เริ่มวันนี้</button></div>`);
   }
+  /* ---------- รูปและชื่อที่ผู้ใช้ใส่เอง ---------- */
+  const FORM_ORDER = ['egg', 'puff', 'pow1', 'pow2', 'pow3', 'spd1', 'spd2', 'spd3', 'spr1', 'spr2', 'spr3', 'swt1', 'swt2', 'swt3', 'sun'];
+  const slotName = (f) => { const F = MF.forms[f]; return F.stage < 2 ? MF.stages[F.stage] : F.el === 'all' ? 'ร่างในตำนาน' : `สาย${MF.elements[F.el].name} · ${MF.stages[F.stage]}`; };
+  function skinsSheet() {
+    openSheet('รูปและชื่อมอน', `<p class="soft">เลือกร่าง แล้วใส่รูปกับชื่อที่ชอบ รูปเก็บในที่ส่วนตัวของคุณเท่านั้น</p><ul class="pick">${FORM_ORDER.map((f) => `<li><button data-act="skin" data-v="${f}">${mimg(f)}<span><b>${esc(MF.formName(f))}</b><small>${slotName(f)}</small></span><span class="soft">${MF.spr.skins[f] ? 'ของฉัน' : ''}</span></button></li>`).join('')}</ul>`, 'skins');
+  }
+  function skinSheet(f) {
+    const cur = store.skinOf(f), i = FORM_ORDER.indexOf(f); ui.skin = { form: f, img: cur.img, file: null };
+    openSheet(slotName(f), `<div class="stage"><img id="skPrev" alt="ตัวอย่างรูป"></div>
+      <label>รูปมอน<input id="skFile" type="file" accept="image/*" style="display:block;margin-top:8px;min-height:44px;max-width:100%"></label>
+      <button class="btn" id="skCut" data-act="skinCut" aria-pressed="true" hidden></button>
+      <label>ชื่อ<input id="skName" maxlength="24" autocomplete="off" value="${esc(cur.name)}" placeholder="${MF.forms[f].name}"></label><p id="cErr" class="soft" role="alert" style="color:var(--pink)"></p>
+      <button class="btn go wide" data-act="skinSave" data-v="${FORM_ORDER[i + 1] || ''}">${FORM_ORDER[i + 1] ? 'บันทึกแล้วไปร่างถัดไป' : 'บันทึก'}</button>
+      <div class="two"><button class="btn" data-act="skinReset" ${cur.img || cur.name ? '' : 'disabled'}>กลับไปใช้ของเดิม</button><button class="btn" data-act="skins">ดูทุกร่าง</button></div>`, 'skin');
+    skinPreview();
+  }
+  function skinPreview() {
+    const p = $('skPrev'); if (!p) return; const { img, form } = ui.skin;
+    p.className = img ? '' : 'px'; p.src = img || MF.spr.drawnUrl(form);
+  }
+  async function skinPick(cut) {
+    const k = ui.skin; if (!k.file) return; $('cErr').textContent = '';
+    try {
+      const r = await MF.spr.prepare(k.file, cut); if (ui.skin !== k || !$('skCut')) return;
+      k.img = r.img; k.cut = cut !== false; $('skCut').hidden = !r.plain; $('skCut').textContent = k.cut ? 'ลบพื้นหลังแล้ว แตะเพื่อเอากลับ' : 'ลบพื้นหลัง'; $('skCut').setAttribute('aria-pressed', k.cut); skinPreview();
+    } catch { if ($('cErr')) $('cErr').textContent = 'เปิดรูปนี้ไม่ได้ ลองไฟล์ PNG, JPG หรือ GIF'; }
+  }
+  async function putSkin(v) { store.skin(v); await MF.spr.setSkin(v); render(); }
+
   const askSheet = (title, text, label, act) => openSheet(title, `<p>${text}</p><div class="two"><button class="btn" data-act="close">ยกเลิก</button><button class="btn hot" data-act="${act}">${label}</button></div>`);
 
   function toast(text, undo) {
@@ -377,6 +406,9 @@
   function logWeight(w) { const k = today(); main.weights = [...main.weights.filter((x) => x.d !== k), { d: k, w }].sort((a, b) => (a.d < b.d ? -1 : 1)); }
 
   const acts = {
+    skins: skinsSheet, skin: (b) => skinSheet(b.dataset.v), skinCut: () => skinPick(!ui.skin.cut),
+    async skinSave(b) { const { form, img } = ui.skin, next = b.dataset.v; await putSkin({ form, img, name: $('skName').value.trim().slice(0, 24) }); if (next) skinSheet(next); else skinsSheet(); toast('บันทึกแล้ว'); },
+    async skinReset() { const f = ui.skin.form; await putSkin({ form: f, img: '', name: '' }); skinSheet(f); },
     close: closeSheet, food: foodSheet, train: exSheet, evolve: doEvolve, back: foodSheet, custom: customSheet, ai: aiSheet, askAi, retry: () => store.retry(),
     drink: () => { const w = dayOf(today()).water + 1; setWater(w); toast(`น้ำแก้วที่ ${w}`, () => setWater(w - 1)); },
     cup: (b) => { const v = +b.dataset.v, w = dayOf(today()).water; setWater(v === w ? v - 1 : v); },
@@ -406,7 +438,7 @@
     },
     async copy() { try { await navigator.clipboard.writeText(store.dump()); toast('คัดลอกข้อมูลแล้ว วางเก็บในโน้ตได้เลย'); } catch { openSheet('คัดลอกข้อมูล', '<textarea id="dump" rows="8" readonly></textarea><p class="soft">เลือกทั้งหมดแล้วคัดลอก</p>'); $('dump').value = store.dump(); $('dump').select(); } },
     restore: () => openSheet('นำเข้าข้อมูล', '<label>วางข้อมูลที่คัดลอกไว้<textarea id="load" rows="6"></textarea></label><p class="soft">ข้อมูลปัจจุบันจะถูกแทนที่</p><p id="cErr" role="alert" style="color:var(--pink)"></p><button class="btn hot wide" data-act="doRestore">แทนที่ข้อมูล</button>'),
-    doRestore() { try { const r = store.parse($('load').value); main = r.main; Object.values(days).forEach((d) => { if (!r.days[d.date]) r.days[d.date] = MF.newDay(d.date); }); days = r.days; store.main(main); Object.values(days).forEach((d) => store.day(d)); closeSheet(); render(); toast('นำเข้าข้อมูลแล้ว'); } catch { $('cErr').textContent = 'ข้อมูลไม่ครบหรือไม่ใช่ของมอนฟิต คัดลอกมาใหม่ทั้งก้อน'; } },
+    doRestore() { try { const r = store.parse($('load').value); main = r.main; Object.values(days).forEach((d) => { if (!r.days[d.date]) r.days[d.date] = MF.newDay(d.date); }); days = r.days; store.main(main); Object.values(days).forEach((d) => store.day(d)); Object.values(r.skins).forEach((s) => store.skin(s)); loadSkins(r.skins); closeSheet(); render(); toast('นำเข้าข้อมูลแล้ว'); } catch { $('cErr').textContent = 'ข้อมูลไม่ครบหรือไม่ใช่ของมอนฟิต คัดลอกมาใหม่ทั้งก้อน'; } },
     reset: () => askSheet('เริ่มเลี้ยงใหม่ทั้งหมด?', 'มอน สมุดวิวัฒนาการ และบันทึกทุกวันจะถูกล้าง คัดลอกข้อมูลเก็บไว้ก่อนได้', 'ล้างและเริ่มใหม่', 'doReset'),
     doReset() { Object.keys(days).forEach((k) => { days[k] = MF.newDay(k); store.day(days[k]); }); main = MF.newMain(main.profile, main.mon.name); store.main(main); closeSheet(); location.hash = 'home'; render(); toast('ได้ไข่ใบใหม่แล้ว'); },
   };
@@ -416,11 +448,13 @@
     if (r) { r.touched.forEach((d) => store.day(d)); store.main(main); ui.date = null; if (!ui.sheet) { render(); summary(r); } }
   }
 
+  const loadSkins = (all) => Promise.all(Object.keys(MF.forms).map((f) => MF.spr.setSkin((all && all[f]) || { form: f, img: '', name: '' }))).then(() => main && render());
+
   async function boot(saved) {
     if (saved && saved.draft) Object.assign(ui.draft, saved.draft);
     document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-act]'); if (b && !b.disabled && acts[b.dataset.act]) acts[b.dataset.act](b, ev); });
     document.addEventListener('input', (ev) => { if (ev.target.id === 'q') { ui.food.q = ev.target.value; listFoods(); } else if (ev.target.dataset.f && !main) setField(ev.target.dataset.f, ev.target.value); });
-    document.addEventListener('change', (ev) => { if (ev.target.dataset.f && main) setField(ev.target.dataset.f, ev.target.value); });
+    document.addEventListener('change', (ev) => { if (ev.target.id === 'skFile') { ui.skin.file = ev.target.files[0] || null; skinPick(); return; } if (ev.target.dataset.f && main) setField(ev.target.dataset.f, ev.target.value); });
     $('sheet').addEventListener('click', (ev) => { if (ev.target === $('sheet')) closeSheet(); });
     $('sheet').addEventListener('close', () => { if ($('sheet').open) return; $('sheet').innerHTML = ''; if (stopMorph) { stopMorph(); stopMorph = null; } ui.sheet = null; });
     $('lcd').addEventListener('click', () => main && scene.play('happy'));
@@ -431,10 +465,10 @@
     scene = MF.Scene($('lcd'), () => ({ form: main ? main.mon.form : 'egg', mood: mood(), ready: !!main && MF.canEvolve(main.mon) }));
     store = MF.Store({
       onStatus: status,
-      onRemote(kind, v) { if (kind === 'all') { main = v.main; days = v.days; } else if (kind === 'main') main = v; else days[v.date] = v; if (!ui.sheet && !(document.activeElement && document.activeElement.matches('#view input'))) render(); else renderDevice(); },
+      onRemote(kind, v) { if (kind === 'skin') { MF.spr.setSkin(v).then(render); return; } if (kind === 'all') { main = v.main; days = v.days; loadSkins(v.skins); } else if (kind === 'main') main = v; else days[v.date] = v; if (!ui.sheet && !(document.activeElement && document.activeElement.matches('#view input'))) render(); else renderDevice(); },
     });
-    try { ({ main, days } = await store.open()); } catch { $('dForm').textContent = 'เปิดข้อมูลไม่ได้'; return; }
-    route(); render(); checkDay();
+    let skins; try { ({ main, days, skins } = await store.open()); } catch { $('dForm').textContent = 'เปิดข้อมูลไม่ได้'; return; }
+    await loadSkins(skins); route(); render(); checkDay();
     setInterval(checkDay, 30000); addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
     if (root.claude && root.claude.use) root.claude.use('sample').then(async (s) => { sample = s; if (s) photoOk = !!(await s.limits().catch(() => ({}))).images; }).catch(() => {});
   }

@@ -49,8 +49,9 @@
 
     function drawMon(cv, cx, foot, squash) {
       const X = Math.round(cx - 24), Y = Math.round(foot - 52);
-      if (squash) { g.drawImage(cv, 0, 0, 48, 38, X, Y + 1, 48, 38); g.drawImage(cv, 0, 39, 48, 14, X, Y + 39, 48, 14); }
-      else g.drawImage(cv, X, Y);
+      const k = cv.width / 48; // รูปของผู้ใช้ละเอียดกว่า 4 เท่า
+      if (squash) { g.drawImage(cv, 0, 0, 48 * k, 38 * k, X, Y + 1, 48, 38); g.drawImage(cv, 0, 39 * k, 48 * k, 14 * k, X, Y + 39, 48, 14); }
+      else g.drawImage(cv, X, Y, 48, 53);
     }
     function paint() {
       const { form, mood, ready } = get(), hr = new Date().getHours(), ph = phase(hr), calm = still();
@@ -68,6 +69,7 @@
         if (act.kind === 'eat' && k < 24) mouth = (k >> 1) & 1 ? 'open' : 'smile';
         else if (act.kind === 'train' && k < 30) { eye = 'open'; mouth = 'open'; hop = calm ? 0 : Math.abs(Math.sin(k * 0.52)) * 9; }
         else { eye = 'happy'; mouth = 'open'; hop = calm ? 0 : Math.max(0, Math.sin((k % 10) * 0.63)) * 5; }
+        if (act.kind === 'eat' && k < 24) sq = (k >> 1) & 1;
         if (hop > 1) sq = 0;
       }
       const cx = 64 + Math.round(x), wob = egg && !calm && (ready || t % 40 < 8) ? [0, 1, 0, -1][(t >> 1) & 3] : 0;
@@ -82,6 +84,9 @@
       }
       const cheer = act && (act.kind === 'happy' || k >= (act.kind === 'train' ? 30 : 24));
       if (cheer) for (let i = 0; i < 3; i++) { const u = (k * 1.3 + i * 9) % 27; glyph(g, HEART, cx - 24 + i * 21, Math.round(GY - 46 - u), i === 1 ? '#ff3f78' : '#ff9ec4'); }
+      if (mood === 'hungry' && !act && !egg && !sleeping) { // ฟองความคิดตอนหิว
+        const bx = Math.min(W - 24, cx + 18), by = GY - 74; g.fillStyle = '#ffffff'; g.fillRect(bx + 1, by, 20, 22); g.fillRect(bx, by + 1, 22, 20); g.fillRect(bx + 1, by + 24, 4, 3); g.fillRect(bx - 2, by + 29, 2, 2); g.drawImage(ico('bowl'), bx + 3, by + 3);
+      }
       if (sleeping) { const u = calm ? 8 : (t >> 2) % 14; glyph(g, ZED, cx + 14 + (u >> 2), GY - 48 - u, '#ffffff'); }
       if (!act && !sleeping && mood === 'happy' && !calm && t % 60 < 24) glyph(g, NOTE, cx + 22, GY - 44 - (t % 60 >> 2), ph === 'night' ? '#ffffff' : '#2f4be0');
       if (ready && !act) { g.fillStyle = '#ffffff'; for (let i = 0; i < 6; i++) { const a = (calm ? 0 : t / 9) + i * 1.05; g.fillRect(Math.round(cx + Math.cos(a) * 30), Math.round(GY - 24 + Math.sin(a) * 20), i & 1 ? 1 : 2, i & 1 ? 1 : 2); } }
@@ -101,7 +106,7 @@
   // ฉากวิวัฒนาการ: เงาขาวสลับร่างเร็วขึ้นเรื่อยๆ แล้วเผยร่างใหม่
   function morph(canvas, from, to, done) {
     const S = 80; canvas.width = canvas.height = S * Z; const g = canvas.getContext('2d'); g.setTransform(Z, 0, 0, Z, 0, 0); g.imageSmoothingEnabled = false;
-    const put = (cv) => g.drawImage(cv, 16, 17);
+    const put = (cv) => g.drawImage(cv, 16, 17, 48, 53);
     const end = () => { g.clearRect(0, 0, S, S); put(mon(to, 'happy', 'open')); };
     if (still()) { end(); done(); return () => {}; }
     let k = 0;

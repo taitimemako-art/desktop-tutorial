@@ -316,10 +316,60 @@
 
   const cache = new Map();
   const memo = (k, fn) => { if (!cache.has(k)) cache.set(k, fn()); return cache.get(k); };
-  const mon = (form, eye = 'open', mouth = 'smile', sil = '') => memo(`m${form}|${eye}|${mouth}|${sil}`, () => { const g = Pen(48, 48, 5); draw[form](g, { eye, mouth }); return g.canvas(sil); });
+  // รูปที่ผู้ใช้ใส่เอง: วางลงกรอบเดียวกับมอนที่วาดไว้ (48×53 ที่ความละเอียด 4 เท่า) เท้าอยู่ระดับเดียวกัน
+  const skins = {}, SIZE = [30, 32, 40, 46, 50], Q = 4;
+  function fit(im, form) {
+    const c = document.createElement('canvas'); c.width = 48 * Q; c.height = 53 * Q; const g = c.getContext('2d');
+    const box = SIZE[MF.forms[form].stage] * Q, w0 = im.naturalWidth, h0 = im.naturalHeight, pixel = Math.max(w0, h0) <= 96;
+    let k = Math.min(box / Math.max(w0, h0), c.width / w0); if (pixel && k > 1) k = Math.floor(k);
+    const w = Math.round(w0 * k), h = Math.round(h0 * k); g.imageSmoothingEnabled = !pixel; g.imageSmoothingQuality = 'high';
+    g.drawImage(im, Math.round((c.width - w) / 2), 52 * Q - h, w, h); return c;
+  }
+  async function setSkin(s) {
+    const old = skins[s.form]; for (const k of cache.keys()) if (k.slice(1).startsWith(s.form + '|')) cache.delete(k);
+    if (!s.img && !s.name) { delete skins[s.form]; return; }
+    const next = { name: s.name, src: s.img, cv: old && old.src === s.img ? old.cv : null }; skins[s.form] = next;
+    if (s.img && !next.cv) try { const im = new Image(); im.src = s.img; await im.decode(); if (skins[s.form] === next) next.cv = fit(im, s.form); } catch { next.src = ''; }
+  }
+  const tint = (cv, col) => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); return c; };
+  const skinned = (form) => !!(skins[form] && skins[form].cv);
+  const formName = (form) => (skins[form] && skins[form].name) || MF.forms[form].name;
+
+  // เตรียมรูปก่อนเก็บ: ลบพื้นหลังสีพื้นจากขอบ ตัดขอบว่าง แล้วย่อ
+  async function prepare(file, cut) {
+    const url = URL.createObjectURL(file);
+    try {
+      const im = new Image(); im.src = url; await im.decode();
+      const k = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight)), W = Math.max(1, Math.round(im.naturalWidth * k)), H = Math.max(1, Math.round(im.naturalHeight * k));
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H);
+      const d = g.getImageData(0, 0, W, H), a = d.data, at = (i, q) => a[i * 4 + q];
+      const corner = [0, W - 1, (H - 1) * W, H * W - 1], far = (i, j) => Math.abs(at(i, 0) - at(j, 0)) + Math.abs(at(i, 1) - at(j, 1)) + Math.abs(at(i, 2) - at(j, 2));
+      const plain = corner.every((i) => at(i, 3) > 200 && far(i, 0) < 60);
+      if (plain && cut !== false) {
+        const seen = new Uint8Array(W * H), todo = [], ref = [at(0, 0), at(0, 1), at(0, 2)];
+        const add = (i) => { if (!seen[i] && Math.abs(at(i, 0) - ref[0]) + Math.abs(at(i, 1) - ref[1]) + Math.abs(at(i, 2) - ref[2]) < 72) { seen[i] = 1; todo.push(i); } };
+        for (let x = 0; x < W; x++) { add(x); add((H - 1) * W + x); } for (let y = 0; y < H; y++) { add(y * W); add(y * W + W - 1); }
+        while (todo.length) { const i = todo.pop(), x = i % W; if (x) add(i - 1); if (x < W - 1) add(i + 1); if (i >= W) add(i - W); if (i < W * (H - 1)) add(i + W); }
+        seen.forEach((v, i) => { if (v) a[i * 4 + 3] = 0; }); g.putImageData(d, 0, 0);
+      }
+      let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let i = 0; i < W * H; i++) if (at(i, 3) > 16) { const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      if (x1 < 0) throw new Error('empty');
+      const w = x1 - x0 + 1, h = y1 - y0 + 1;
+      for (const max of [192, 128, 96]) {
+        const s = Math.min(1, max / Math.max(w, h)), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(w * s)); o.height = Math.max(1, Math.round(h * s));
+        const q = o.getContext('2d'); q.imageSmoothingEnabled = s < 1; q.imageSmoothingQuality = 'high'; q.drawImage(c, x0, y0, w, h, 0, 0, o.width, o.height);
+        const img = o.toDataURL('image/png'); if (img.length < 150000 || max === 96) return { img, plain };
+      }
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  const drawn = (form, eye, mouth, sil) => memo(`m${form}|${eye}|${mouth}|${sil}`, () => { const g = Pen(48, 48, 5); draw[form](g, { eye, mouth }); return g.canvas(sil); });
+  const mon = (form, eye = 'open', mouth = 'smile', sil = '') => skinned(form) ? (sil ? memo(`s${form}|${sil}`, () => tint(skins[form].cv, sil)) : skins[form].cv) : drawn(form, eye, mouth, sil);
+  const drawnUrl = (form) => drawn(form, 'open', 'smile', '').toDataURL();
   const ico = (name) => memo('i' + name, () => { const g = Pen(16, 16); icon[name](g); return g.canvas(); });
   const monUrl = (form, sil) => memo(`u${form}|${sil || ''}`, () => mon(form, 'open', 'smile', sil || '').toDataURL());
   const icoUrl = (name) => memo('v' + name, () => ico(name).toDataURL());
 
-  Object.assign(MF, { spr: { mon, ico, monUrl, icoUrl, catIcon, C } });
+  Object.assign(MF, { formName, spr: { skins, skinned, setSkin, prepare, drawnUrl, mon, ico, monUrl, icoUrl, catIcon, C } });
 })(globalThis);

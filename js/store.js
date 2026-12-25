@@ -35,12 +35,23 @@
     };
   }
 
+  const cleanSkin = (s) => (!s || !MF.forms[s.form] ? null : {
+    form: s.form, name: String(s.name || '').slice(0, 24),
+    img: typeof s.img === 'string' && s.img.length < 220000 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s.img) ? s.img : '',
+  });
+  // รหัสเอกสาร: main, d-<วันที่>, skin-<ร่าง>
+  const kindOf = (id) => (id === 'main' ? 'main' : id.startsWith('skin-') ? 'skin' : 'day');
+  const CLEAN = { main: (v) => cleanMain(v), day: (v) => cleanDay(v), skin: cleanSkin };
+
   function Store({ onStatus, onRemote }) {
-    let mode = 'local', col = null, mem = { main: null, days: {} };
+    let mode = 'local', col = null, mem = { main: null, days: {}, skins: {} };
     const dirty = new Map(), busy = new Set(); let timer = 0;
 
-    const readLocal = () => { const o = JSON.parse(localStorage.getItem(KEY) || 'null') || {}; return pack(o.main, Object.values(o.days || {})); };
-    const pack = (main, days) => ({ main: cleanMain(main), days: Object.fromEntries(days.map(cleanDay).filter(Boolean).map((d) => [d.date, d])) });
+    const readLocal = () => { const o = JSON.parse(localStorage.getItem(KEY) || 'null') || {}; return packAll(o); };
+    const pack = (main, days, skins) => ({ main: cleanMain(main), days: Object.fromEntries(days.map(cleanDay).filter(Boolean).map((d) => [d.date, d])), skins: Object.fromEntries(skins.map(cleanSkin).filter(Boolean).map((s) => [s.form, s])) });
+    const packAll = (o) => pack(o.main, Object.values(o.days || {}), Object.values(o.skins || {}));
+    const slot = (kind, v) => (kind === 'main' ? mem.main : kind === 'skin' ? mem.skins[v.form] : mem.days[v.date]);
+    const keep = (kind, v) => { if (kind === 'main') mem.main = v; else if (kind === 'skin') mem.skins[v.form] = v; else mem.days[v.date] = v; };
 
     async function flush(id) {
       if (busy.has(id)) return; busy.add(id);
@@ -61,7 +72,7 @@
     }
     function put(id, obj) {
       const data = clone(obj);
-      if (id === 'main') mem.main = data; else mem.days[data.date] = data;
+      keep(kindOf(id), data);
       if (mode === 'local') return saveLocal();
       dirty.set(id, data); clearTimeout(timer); timer = setTimeout(() => [...dirty.keys()].forEach(flush), 250);
     }
@@ -82,15 +93,14 @@
                   if (snap.metadata.fromCache) return; // รอข้อมูลจริง ไม่สร้างของใหม่ทับ
                   first = false;
                   const all = snap.docs.map((d) => [d.id, clone(d.data())]);
-                  return ok(pack((all.find((a) => a[0] === 'main') || [])[1], all.filter((a) => a[0] !== 'main').map((a) => a[1])));
+                  const by = (k) => all.filter((a) => kindOf(a[0]) === k).map((a) => a[1]);
+                  return ok(pack(by('main')[0], by('day'), by('skin')));
                 }
                 snap.docChanges().forEach((c) => {
                   if (c.type === 'removed' || c.doc.metadata.hasPendingWrites || dirty.has(c.doc.id) || busy.has(c.doc.id)) return;
-                  const main = c.doc.id === 'main', v = (main ? cleanMain : cleanDay)(clone(c.doc.data()));
-                  const cur = main ? mem.main : v && mem.days[v.date];
-                  if (!v || JSON.stringify(v) === JSON.stringify(cur && (main ? cleanMain : cleanDay)(cur))) return;
-                  if (main) mem.main = clone(v); else mem.days[v.date] = clone(v);
-                  onRemote(main ? 'main' : 'day', v);
+                  const kind = kindOf(c.doc.id), v = CLEAN[kind](clone(c.doc.data())), cur = v && slot(kind, v);
+                  if (!v || JSON.stringify(v) === JSON.stringify(cur && CLEAN[kind](cur))) return;
+                  keep(kind, clone(v)); onRemote(kind, v);
                 });
               }, (err) => (first ? bad(err) : onStatus('lost')));
             });
@@ -99,17 +109,17 @@
         } catch (err) { clearTimeout(slow); onStatus('failed'); throw err; }
         clearTimeout(slow); onStatus('device');
       }
-      let got = { main: null, days: {} };
+      let got = { main: null, days: {}, skins: {} };
       try { got = readLocal(); } catch { onStatus('memory'); }
       mem = clone(got);
       addEventListener('storage', (ev) => { if (ev.key === KEY && ev.newValue) { mem = readLocal(); onRemote('all', clone(mem)); } });
       return got;
     }
     return {
-      open, main: (m) => put('main', m), day: (d) => put('d-' + d.date, d),
+      open, main: (m) => put('main', m), day: (d) => put('d-' + d.date, d), skin: (s) => put('skin-' + s.form, s), skinOf: (form) => mem.skins[form] || { form, name: '', img: '' }, skins: () => Object.values(mem.skins),
       retry: () => [...dirty.keys()].forEach(flush), mode: () => mode,
       dump: () => JSON.stringify({ app: 'monfit', ...mem }),
-      parse: (txt) => { const o = JSON.parse(txt); const r = pack(o.main, Object.values(o.days || {})); if (!r.main) throw new Error('bad'); return r; },
+      parse: (txt) => { const o = JSON.parse(txt); const r = packAll(o); if (!r.main) throw new Error('bad'); return r; },
     };
   }
   Object.assign(MF, { Store, cleanMain, cleanDay });
