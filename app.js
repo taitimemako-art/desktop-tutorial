@@ -5,6 +5,13 @@ const CATS = {
   expense: ['อาหาร', 'เดินทาง', 'ของใช้', 'ที่อยู่/บิล', 'สุขภาพ', 'บันเทิง', 'ครอบครัว', 'อื่นๆ'],
   income: ['เงินเดือน', 'ขายของ', 'งานเสริม', 'ได้รับมา', 'อื่นๆ'],
 };
+// [icon, tile colour]
+const LOOK = new Map(Object.entries({
+  'อาหาร': ['🍜', '#ffb98a'], 'เดินทาง': ['🛵', '#8fcdf0'], 'ของใช้': ['🧺', '#f6cf62'], 'ที่อยู่/บิล': ['🏠', '#b9a5ee'],
+  'สุขภาพ': ['💊', '#86d6b4'], 'บันเทิง': ['🎮', '#f49ac4'], 'ครอบครัว': ['🧸', '#dcb08c'], 'อื่นๆ': ['🎀', '#f59aa9'],
+  'เงินเดือน': ['💰', '#86d6b4'], 'ขายของ': ['🛍️', '#f6cf62'], 'งานเสริม': ['✏️', '#8fcdf0'], 'ได้รับมา': ['🎁', '#f49ac4'],
+}));
+const look = name => LOOK.get(name) || ['🏷️', '#c9bcc4'];
 const $ = id => document.getElementById(id);
 const form = $('form'), dlg = $('dlg');
 const money = s => (s < 0 ? '−' : '') + '฿' + (Math.abs(s) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
@@ -56,6 +63,20 @@ function el(tag, cls, text) {
   if (text != null) n.textContent = text;
   return n;
 }
+function tile(name) {
+  const [icon, color] = look(name), t = el('span', 'tile', icon);
+  t.style.setProperty('--c', color);
+  t.setAttribute('aria-hidden', 'true');
+  return t;
+}
+function mood(inc, exp, any) {
+  const [face, words] = !any ? ['', 'เดือนนี้ยังว่างอยู่ มาจดรายการแรกกัน']
+    : exp > inc ? ['worried', inc ? 'เดือนนี้จ่ายเกินรายรับแล้วนะ' : 'จดรายจ่ายไว้แล้ว อย่าลืมจดรายรับด้วยนะ']
+      : exp > inc * .8 ? ['', 'ใช้ไปเกิน 80% ของรายรับแล้ว ค่อยๆ ใช้นะ']
+        : ['glad', 'ยังมีเงินเหลือเก็บ เก่งมาก!'];
+  $('pig').setAttribute('class', inc || !any ? face : '');
+  $('say').textContent = words;
+}
 function render() {
   $('month').textContent = view.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
   const month = iso(view).slice(0, 7);
@@ -66,14 +87,17 @@ function render() {
   $('expense').textContent = money(exp);
   $('balance').textContent = money(inc - exp);
 
+  mood(inc, exp, items.length > 0);
+
   const byCat = new Map();
   for (const e of items) if (e.type === 'expense') byCat.set(e.category, (byCat.get(e.category) || 0) + e.amount);
   $('catSection').hidden = !byCat.size;
   $('cats').replaceChildren(...[...byCat].sort((a, b) => b[1] - a[1]).map(([name, amt]) => {
-    const li = el('li'), line = el('div', 'line'), track = el('div', 'track'), fill = el('i');
+    const li = el('li'), body = el('div', 'grow'), line = el('div', 'line'), track = el('div', 'track'), fill = el('i');
     line.append(el('span', '', name), el('span', '', `${money(amt)} (${Math.round(amt / exp * 100)}%)`));
     fill.style.width = `${amt / exp * 100}%`;
-    track.append(fill); li.append(line, track);
+    fill.style.background = look(name)[1];
+    track.append(fill); body.append(line, track); li.append(tile(name), body);
     return li;
   }));
 
@@ -86,9 +110,9 @@ function render() {
       day = e.date;
       out.push(el('h3', '', localDate(day).toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'short' })));
     }
-    const b = el('button', 'item'), left = el('span', '', e.category);
+    const b = el('button', 'item'), left = el('span', 'grow', e.category);
     if (e.note) left.append(el('small', '', e.note));
-    b.append(left, el('b', e.type === 'income' ? 'income' : '', (e.type === 'income' ? '+' : '−') + money(e.amount)));
+    b.append(tile(e.category), left, el('b', e.type === 'income' ? 'income' : '', (e.type === 'income' ? '+' : '−') + money(e.amount)));
     b.onclick = () => openForm(e);
     out.push(b);
   }
@@ -102,7 +126,10 @@ function renderChips(type, selected) {
     const l = el('label'), r = el('input');
     r.type = 'radio'; r.name = 'category'; r.value = name;
     r.checked = selected ? name === selected : i === 0;
-    l.append(r, el('span', '', name));
+    const face = el('span'), icon = el('i', '', look(name)[0]);
+    icon.setAttribute('aria-hidden', 'true');
+    face.append(icon, name);
+    l.append(r, face);
     return l;
   }));
 }

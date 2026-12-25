@@ -12,3 +12,5 @@
 แก้หมวดได้ที่ `CATS` ใน `app.js`
 
 ตัวอ่านบิลใน `ocr/` คือ [Tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0 (Apache-2.0) พร้อมข้อมูลภาษาไทยและอังกฤษ แอปโหลดเมื่อสแกนครั้งแรกเท่านั้น
+
+ฟอนต์ [Mali](https://fonts.google.com/specimen/Mali) ใช้สัญญาอนุญาต SIL OFL 1.1 (`fonts/LICENSE.txt`)
