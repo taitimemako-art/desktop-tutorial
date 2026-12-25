@@ -58,8 +58,16 @@
       <label><input type="radio" name="type" value="expense"><span>รายจ่าย</span></label>
       <label><input type="radio" name="type" value="income"><span>รายรับ</span></label>
     </fieldset>
+    <div id="scan">
+      <div class="two"><button type="button" id="shoot">ถ่ายรูปบิล</button><button type="button" id="pick">เลือกรูปบิล</button></div>
+      <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+      <input type="file" id="gallery" accept="image/*" hidden>
+      <div id="photo" hidden tabindex="0" role="region" aria-label="รูปบิล"><img id="photoImg" alt="บิลที่เลือก"></div>
+      <p id="scanMsg" role="status"></p>
+    </div>
     <label class="field">จำนวนเงิน (บาท)
       <input name="amount" id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="error"></label>
+    <div id="options" hidden><p class="label">ตัวเลขที่พบในบิล แตะเพื่อเปลี่ยนยอด</p><div id="optionList"></div></div>
     <fieldset class="chips"><legend>หมวด</legend><div id="chips"></div></fieldset>
     <label class="field">วันที่ <input name="date" type="date"></label>
     <label class="field">บันทึก (ไม่ใส่ก็ได้) <input name="note" maxlength="100" autocomplete="off"></label>
@@ -69,6 +77,7 @@
   </form>
 </dialog>
 <div id="toast" role="status"></div>
+<script src="receipt.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

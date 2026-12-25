@@ -109,6 +109,8 @@ function renderChips(type, selected) {
 function openForm(e) {
   editing = e;
   form.reset();
+  clearScan();
+  $('scan').hidden = !!e;
   $('error').textContent = '';
   $('dlgTitle').textContent = e ? 'แก้ไขรายการ' : 'เพิ่มรายการ';
   $('del').hidden = !e;
@@ -121,6 +123,72 @@ function openForm(e) {
   dlg.showModal();
   if (!e) $('amount').focus();
 }
+
+// Receipt scanning only fills in the form; nothing is saved until the user presses save.
+let scan = null, photoUrl = '';
+function clearScan() {
+  scan?.abort();
+  scan = null;
+  if (photoUrl) URL.revokeObjectURL(photoUrl);
+  photoUrl = '';
+  $('photoImg').removeAttribute('src');
+  $('photo').hidden = $('options').hidden = true;
+  $('scanMsg').textContent = '';
+  $('shoot').disabled = $('pick').disabled = false;
+}
+async function scanPhoto(file) {
+  clearScan();
+  const job = scan = new AbortController(), f = form.elements;
+  photoUrl = URL.createObjectURL(file);
+  $('photoImg').src = photoUrl;
+  $('photo').hidden = false;
+  $('shoot').disabled = $('pick').disabled = true;
+  $('scanMsg').textContent = 'กำลังเตรียมตัวอ่านบิล ครั้งแรกอาจรอสักครู่';
+  const before = { amount: f.amount.value, date: f.date.value, note: f.note.value, type: f.type.value, category: f.category.value };
+  try {
+    const text = await Receipt.read(photoUrl, p => {
+      if (scan === job) $('scanMsg').textContent = `กำลังอ่านบิล ${Math.round(p * 100)}%`;
+    }, job.signal);
+    if (scan !== job) return;
+    const r = Receipt.parse(text);
+    // Leave alone anything the user changed while the photo was being read.
+    const same = k => f[k].value === before[k];
+    if (r.amount && same('amount')) f.amount.value = (r.amount / 100).toFixed(2);
+    if (r.date && same('date')) f.date.value = r.date;
+    if (r.note && same('note') && !before.note) f.note.value = r.note;
+    if (r.category && f.type.value === 'expense' && same('type') && same('category')) renderChips('expense', r.category);
+    showOptions(r.options);
+    $('error').textContent = '';
+    $('scanMsg').textContent = !r.amount ? 'หายอดเงินในบิลไม่เจอ ดูจากรูปแล้วพิมพ์เอง หรือลองถ่ายใหม่ให้ชัดและตรง'
+      : r.date ? 'อ่านแล้ว ตรวจยอดเงินและวันที่กับรูปก่อนบันทึก'
+        : 'อ่านยอดเงินแล้ว แต่หาวันที่ไม่เจอ ตรวจทั้งสองอย่างก่อนบันทึก';
+  } catch {
+    if (scan !== job) return;
+    $('scanMsg').textContent = navigator.onLine ? 'อ่านรูปนี้ไม่ได้ ลองรูปอื่น หรือพิมพ์ยอดเงินเอง'
+      : 'ยังอ่านบิลไม่ได้ การอ่านครั้งแรกต้องต่ออินเทอร์เน็ต';
+  } finally {
+    if (scan === job) $('shoot').disabled = $('pick').disabled = false;
+  }
+}
+function showOptions(list) {
+  $('options').hidden = list.length < 2;
+  $('optionList').replaceChildren(...list.map(n => {
+    const b = el('button', '', money(n));
+    b.type = 'button';
+    b.onclick = () => { form.elements.amount.value = (n / 100).toFixed(2); };
+    return b;
+  }));
+}
+for (const [btn, input] of [['shoot', 'camera'], ['pick', 'gallery']]) {
+  $(btn).onclick = () => $(input).click();
+  $(input).onchange = ev => {
+    const file = ev.target.files[0];
+    if (file) scanPhoto(file);
+    ev.target.value = '';
+  };
+}
+// Closing the file picker sends a bubbling "cancel"; only the dialog's own close matters here.
+dlg.addEventListener('close', clearScan);
 function parseAmount(s) {
   s = s.trim().replace(/[๐-๙]/g, c => c.charCodeAt(0) - 0x0e50);
   if (!/^(\d+|\d{1,3}(,\d{3})+)?(\.\d{1,2})?$/.test(s)) return 0;
