@@ -18,7 +18,7 @@
   const ACTS = [['sit', 'นั่งเป็นหลัก'], ['move', 'เดินบ่อย'], ['labor', 'ใช้แรง']];
   const GOALS = [['lose', 'ลดน้ำหนัก'], ['easy', 'ลดแบบช้าๆ'], ['keep', 'คงน้ำหนัก'], ['gain', 'เพิ่มกล้าม']];
 
-  let main = null, days = {}, store, scene, toastTimer, stopMorph = null, sample = null, photoOk = false;
+  let main = null, days = {}, store, scene, coach, toastTimer, stopMorph = null, sample = null, photoOk = false;
   const ui = { tab: 'home', date: null, draft: { sex: '', age: '', h: '', w: '', act: 'sit', goal: 'keep', name: '' }, sheet: null, pick: null };
 
   const today = () => MF.dateKey();
@@ -65,7 +65,7 @@
   function edit(kind, id) {
     const date = ui.date || today(), e = dayOf(date)[kind].find((x) => x.id === id); if (!e) return;
     if (kind === 'foods') { const q = e.qty; portion({ name: e.name, unit: e.unit, kcal: e.kcal / q, p: e.p / q, c: e.c / q, f: e.f / q, cat: e.cat, tags: e.tags }, q); }
-    else { const ex = MF.exercises.find((x) => x.name === e.name); if (!ex) return; exDetail(ex, e.min); }
+    else { const ex = MF.exercises.find((x) => x.name === e.name) || { name: e.name, type: e.type, met: 1 + e.kcal / (main.profile.w * (e.min / 60)) }; exDetail(ex, e.min); }
     ui.edit = { date, kind, id };
     document.querySelector('#sheet [data-act=eat],#sheet [data-act=doEx]').outerHTML = '<button class="btn go wide" data-act="saveEdit">บันทึกการแก้ไข</button>';
     document.querySelector('#sheet .sb > .btn:last-child').outerHTML = '<button class="btn" data-act="close">ยกเลิก</button>';
@@ -134,6 +134,38 @@
   const matchDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
   const formImg = (f) => mimg(f, main.book[f] ? '' : silhouette());
 
+  /* ---------- ภารกิจฝึก ---------- */
+  const WORK = { exp: 30, stat: 6 };
+  const workEl = (type) => MF.exTypes.find((t) => t[0] === type)[2];
+  const planNow = () => (ui.plan && ui.plan.date === today() ? ui.plan.id : MF.planOf(today()));
+  const figImg = (id) => `<img class="px" src="${MF.fig.moveUrl(id)}" alt="">`;
+  function workCard(day) {
+    const id = planNow(), lv = main.level, w = MF.workout(id, lv), p = MF.plans[id], pend = coach && coach.pending(), done = day.workout;
+    return `<section class="card work"><div class="head"><h2>ภารกิจฝึก: ${p.name}</h2><span>${done ? 'สำเร็จแล้ววันนี้' : `+${WORK.exp} EXP`}</span></div>
+      <div class="wtop"><p class="soft">${w.count} ท่า วน ${w.rounds} รอบ ราว ${w.min} นาที ${p.gear}</p>${seg('level', MF.levels, String(lv))}</div>
+      <ol class="moves">${p.moves.map((m) => `<li><button data-act="move" data-v="${m}">${figImg(m)}<span><b>${MF.moves[m].name}</b><small>${MF.amountText(m, lv)}</small></span></button></li>`).join('')}</ol>
+      <div class="wbtn">${pend ? `<button class="btn hot wide" data-act="cResume">ฝึก${pend.name}ต่อจากที่ค้างไว้</button>` : ''}${pend && pend.id === id ? '' : `<button class="btn go wide" data-act="workStart">${done ? 'ฝึกอีกรอบ' : 'เริ่มฝึก'}</button>`}<button class="btn" data-act="plans">เปลี่ยนโปรแกรม</button></div></section>`;
+  }
+  function moveSheet(id) {
+    const m = MF.moves[id], lv = main.level;
+    openSheet(m.name, `<div class="gym"><canvas id="mFig" width="${MF.fig.W}" height="${MF.fig.H}" role="img" aria-label="ภาพสาธิต${m.name}"></canvas></div><div class="big"><div class="num count">${MF.amountText(id, lv)}</div><span class="soft">ต่อรอบ ระดับ${MF.levels[lv - 1][1]}${m.note ? ' · ' + m.note : ''}</span></div>
+      <ol class="how">${m.how.map((x) => `<li>${x}</li>`).join('')}</ol><p class="soft"><b>ถ้าหนักไป:</b> ${m.easy}</p>`, 'move');
+    const t0 = Date.now(), still = matchMedia('(prefers-reduced-motion: reduce)').matches, draw = () => { const c = $('mFig'); if (!c) { clearInterval(iv); return; } MF.fig.drawMove(c.getContext('2d'), id, still ? m.key : MF.fig.phase(id, (Date.now() - t0) / 1000)); }, iv = setInterval(draw, 80); draw();
+  }
+  const plansSheet = () => openSheet('เลือกโปรแกรมฝึก', `<p class="soft">ทำโปรแกรมไหนก็ได้รางวัลภารกิจฝึกวันละครั้ง</p><ul class="pick">${Object.entries(MF.plans).map(([id, p]) => { const w = MF.workout(id, main.level); return `<li><button class="pl" data-act="plan" data-v="${id}">${figImg(p.moves[0])}<span><b>${p.name}${id === MF.planOf(today()) ? ' (ของวันนี้)' : ''}</b><small>${p.moves.map((m) => MF.moves[m].name).join(', ')}</small></span><span class="num">${w.min} นาที</span></button></li>`; }).join('')}</ul>`, 'plans');
+  function finishWork(w, c) {
+    if (!c.done) { closeSheet(); render(); toast('ยังไม่ได้ทำท่าไหน จึงไม่บันทึก'); return; }
+    const day = ensure(today()), ex = { name: 'โปรแกรม' + w.name, type: w.type, met: w.met }, gain = MF.exGain(ex, c.min, MF.totals(day).exExp);
+    const e = { id: uid(), at: new Date().toISOString(), name: ex.name, type: w.type, min: c.min, kcal: MF.burn(w.met, main.profile.w, c.min), gain }; day.ex.push(e); MF.apply(main.mon, gain);
+    const reward = c.full && !day.workout, el = workEl(w.type), sum = { ...gain };
+    if (reward) { day.workout = { id: w.id, level: w.level }; MF.apply(main.mon, { exp: WORK.exp, [el]: WORK.stat }); sum.exp += WORK.exp; sum[el] += WORK.stat; }
+    saveBoth(day); render();
+    openSheet(c.full ? 'ฝึกครบแล้ว' : 'บันทึกการฝึกแล้ว', `<div class="stage"><img class="${MF.spr.skinned(main.mon.form) ? '' : 'px'}" src="${MF.spr.mon(main.mon.form, 'happy', 'open').toDataURL()}" alt=""></div>
+      <div class="big"><h3>${c.min} นาที ${n0(e.kcal)} kcal</h3><p>ทำได้ ${c.done} จาก ${c.total} ท่า${reward ? ' สำเร็จภารกิจฝึกวันนี้' : c.full ? '' : ' ทำถึง 80% จะได้รางวัลภารกิจ'}</p></div>${gainChips(sum)}
+      <div><span class="lab">ระดับ${MF.levels[w.level - 1][1]}เป็นอย่างไรบ้าง</span><div class="seg"><button data-act="feel" data-v="1" data-l="${w.level}">เบาไป</button><button data-act="feel" data-v="0" data-l="${w.level}">พอดี</button><button data-act="feel" data-v="-1" data-l="${w.level}">หนักไป</button></div></div><button class="btn go wide" data-act="close">เสร็จแล้ว</button>`, 'workdone');
+    scene.play('train', exIcon[w.type]);
+  }
+
   // จุดตัดคำของชื่อร่างในช่องแคบ
   const BR = { egg: ['ไข่', 'ปริศนา'], pow2: ['ขวิด', 'เพลิง'], pow3: ['จอม', 'ภูผา'], spd2: ['จิ้งจอก', 'วายุ'], spd3: ['ราชา', 'สายฟ้า'], spr2: ['กวาง', 'มอส'], spr3: ['เซียน', 'พฤกษา'], swt2: ['พุดดิ้ง', 'ดึ๋ง'], swt3: ['สิงโต', 'โดนัท'], sun: ['มังกร', 'ตะวัน'] };
 
@@ -152,6 +184,7 @@
         <div class="sum"><span>กินแล้ว <b>${n0(t.kcal)}</b></span><span>เป้า <b>${n0(g.kcal)}</b></span><span>เผาเพิ่ม <b>+${n0(t.burn)}</b></span></div>
         <div class="macro">${[['โปรตีน (ก.)', t.p, g.p], ['คาร์บ (ก.)', t.c, g.c], ['ไขมัน (ก.)', t.f, g.f]].map(([l, a, b]) => `<div>${l}<b>${n0(a)} / ${n0(b)}</b><div class="bar"><i style="width:${pct(a, b)}%"></i></div></div>`).join('')}</div>
         <div class="cups" role="group" aria-label="น้ำ ${day.water} จาก 8 แก้ว">${Array.from({ length: 8 }, (_, i) => `<button data-act="cup" data-v="${i + 1}" aria-label="แก้วที่ ${i + 1}" aria-pressed="${i < day.water}">${img(i < day.water ? 'cup' : 'empty')}</button>`).join('')}</div></section>
+      ${workCard(day)}
       <section class="card tall"><div class="head"><h2>ภารกิจวันนี้</h2><span>${day.claimed.length} / 5${day.bonus ? ' รับโบนัสแล้ว' : ' ครบแล้วโบนัส +30'}</span></div>
         <ul class="ms">${ms.map((x) => `<li class="${x.claimed ? 'done' : ''}">${img(x.icon)}<div><div class="t"><span>${x.name}</span></div><div class="bar"><i style="width:${pct(x.val, x.need)}%;background:var(--${x.el})"></i></div><small>${n1(x.val)} / ${n1(x.need)} ${x.unit}</small></div>
           ${x.claimed ? '<span class="xp">รับแล้ว</span>' : x.done ? `<button class="btn hot xp" data-act="claim" data-v="${x.id}">รับ +${x.exp}</button>` : `<span class="xp">+${x.exp} EXP</span>`}</li>`).join('')}</ul></section>
@@ -233,11 +266,11 @@
 
   /* ---------- แผ่นเลื่อน ---------- */
   function openSheet(title, body, kind) {
-    ui.sheet = kind || 'x'; const d = $('sheet');
+    ui.sheet = kind || 'x'; const d = $('sheet'); d.dataset.kind = ui.sheet;
     d.innerHTML = `<div class="sh"><h2 id="sheetTitle" tabindex="-1" autofocus>${esc(title)}</h2><button data-act="close" aria-label="ปิด">×</button></div><div class="sb">${body}</div>`;
     if (!d.open) d.showModal();
   }
-  function closeSheet() { if (stopMorph) { stopMorph(); stopMorph = null; } ui.sheet = null; if ($('sheet').open) $('sheet').close(); }
+  function closeSheet() { if (coach) coach.closed(); if (stopMorph) { stopMorph(); stopMorph = null; } ui.sheet = null; if ($('sheet').open) $('sheet').close(); }
 
   const logDate = () => (ui.tab === 'log' && ui.date) || today();
   const allFoods = () => [...main.custom, ...MF.foods];
@@ -311,7 +344,7 @@
   }
   function exSheet() {
     ui.exType ||= 'cardio';
-    openSheet('ฝึก', `${seg('exType', MF.exTypes.map((t) => [t[0], t[1]]), ui.exType)}<ul class="pick" id="exList"></ul>`, 'train'); listEx();
+    openSheet('ฝึก', `${logDate() === today() ? `<button class="btn hot wide" data-act="${coach.pending() ? 'cResume' : 'workStart'}">${coach.pending() ? 'ฝึกต่อจากที่ค้างไว้' : `ให้โค้ชพาฝึก: ${MF.plans[planNow()].name}`}</button><span class="lab">หรือบันทึกที่ฝึกเอง</span>` : ''}${seg('exType', MF.exTypes.map((t) => [t[0], t[1]]), ui.exType)}<ul class="pick" id="exList"></ul>`, 'train'); listEx();
   }
   const exIcon = { cardio: 'shoe', strength: 'bell', calm: 'lotus' };
   function listEx() { $('exList').innerHTML = MF.exercises.map((x, i) => (x.type === ui.exType ? `<li><button data-act="pickEx" data-v="${i}">${img(exIcon[x.type])}<span><b>${x.name}</b><small>ต่อ 30 นาที</small></span><span class="num">${n0(MF.burn(x.met, main.profile.w, 30))}</span></button></li>` : '')).join(''); }
@@ -410,10 +443,13 @@
   function logWeight(w) { const k = today(); main.weights = [...main.weights.filter((x) => x.d !== k), { d: k, w }].sort((a, b) => (a.d < b.d ? -1 : 1)); }
 
   const acts = {
+    move: (b) => moveSheet(b.dataset.v), plans: plansSheet, plan: (b) => { ui.plan = { date: today(), id: b.dataset.v }; closeSheet(); render(); },
+    workStart: () => coach.start(MF.workout(planNow(), main.level)),
+    feel(b) { const lv = Math.max(1, Math.min(3, +b.dataset.l + +b.dataset.v)); b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); main.level = lv; store.main(main); render(); toast(`ครั้งหน้าใช้ระดับ${MF.levels[lv - 1][1]}`); },
     skins: skinsSheet, skin: (b) => skinSheet(b.dataset.v), skinCut: () => skinPick(!ui.skin.cut),
     async skinSave(b) { const { form, img } = ui.skin, next = b.dataset.v; await putSkin({ form, img, name: $('skName').value.trim().slice(0, 24) }); if (next) skinSheet(next); else skinsSheet(); toast('บันทึกแล้ว'); },
     async skinReset() { const f = ui.skin.form; await putSkin({ form: f, img: '', name: '' }); skinSheet(f); },
-    close: closeSheet, food: foodSheet, train: exSheet, evolve: doEvolve, back: foodSheet, custom: customSheet, ai: aiSheet, askAi, retry: () => store.retry(), useLocal: () => { $('status').hidden = true; store.useLocal(); },
+    close: () => (ui.sheet === 'play' ? coach.ask() : closeSheet()), food: foodSheet, train: exSheet, evolve: doEvolve, back: foodSheet, custom: customSheet, ai: aiSheet, askAi, retry: () => store.retry(), useLocal: () => { $('status').hidden = true; store.useLocal(); },
     seen: () => { try { localStorage.setItem('monfit:seen', '1'); } catch { /* แค่ซ่อนรอบนี้ */ } $('status').hidden = true; },
     drink: () => { const w = dayOf(today()).water + 1; setWater(w); toast(`น้ำแก้วที่ ${w}`, () => setWater(w - 1)); },
     cup: (b) => { const v = +b.dataset.v, w = dayOf(today()).water; setWater(v === w ? v - 1 : v); },
@@ -421,7 +457,7 @@
     prev: () => { ui.date = MF.addDays(ui.date || today(), -1); render(); }, next: () => { if ((ui.date || today()) < today()) ui.date = MF.addDays(ui.date, 1); render(); },
     seg(b) {
       const { f, v } = b.dataset; b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-      if (f === 'meal') ui.food.meal = v; else if (f === 'exType') { ui.exType = v; listEx(); } else setField(f, v);
+      if (f === 'level') { main.level = +v; store.main(main); render(); } else if (f === 'meal') ui.food.meal = v; else if (f === 'exType') { ui.exType = v; listEx(); } else setField(f, v);
     },
     cat(b) { ui.food.cat = b.dataset.v; ui.food.q = $('q').value = ''; document.querySelectorAll('[data-act=cat]').forEach((x) => x.setAttribute('aria-pressed', x === b)); listFoods(); },
     pick: (b) => portion(ui.found[b.dataset.v]), pickEx: (b) => exDetail(MF.exercises[b.dataset.v]),
@@ -460,13 +496,15 @@
     document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-act]'); if (b && !b.disabled && acts[b.dataset.act]) acts[b.dataset.act](b, ev); });
     document.addEventListener('input', (ev) => { if (ev.target.id === 'q') { ui.food.q = ev.target.value; listFoods(); } else if (ev.target.dataset.f && !main) setField(ev.target.dataset.f, ev.target.value); });
     document.addEventListener('change', (ev) => { if (ev.target.id === 'skFile') { ui.skin.file = ev.target.files[0] || null; skinPick(); return; } if (ev.target.dataset.f && main) setField(ev.target.dataset.f, ev.target.value); });
-    $('sheet').addEventListener('click', (ev) => { if (ev.target === $('sheet')) closeSheet(); });
-    $('sheet').addEventListener('close', () => { if ($('sheet').open) return; $('sheet').innerHTML = ''; if (stopMorph) { stopMorph(); stopMorph = null; } ui.sheet = null; });
+    $('sheet').addEventListener('click', (ev) => { if (ev.target === $('sheet') && ui.sheet !== 'ask') acts.close(); });
+    $('sheet').addEventListener('cancel', (ev) => { if (ui.sheet === 'play') { ev.preventDefault(); coach.ask(); } });
+    $('sheet').addEventListener('close', () => { if ($('sheet').open) return; $('sheet').innerHTML = ''; const was = ui.sheet; coach.closed(); if (was === 'play' || was === 'ask') setTimeout(() => main && render()); if (stopMorph) { stopMorph(); stopMorph = null; } ui.sheet = null; });
     $('lcd').addEventListener('click', () => main && scene.play('happy'));
     addEventListener('hashchange', route);
     const ro = new ResizeObserver(() => { if (main && ui.tab === 'stats') drawWeight(); }); ro.observe($('view'));
     new MutationObserver(() => main && render()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
+    coach = MF.Coach({ openSheet, closeSheet, finish: finishWork, changed: () => render(), today }); Object.assign(acts, coach.acts); coach.load(saved && saved.work);
     scene = MF.Scene($('lcd'), () => ({ form: main ? main.mon.form : 'egg', mood: mood(), ready: !!main && MF.canEvolve(main.mon) }));
     store = MF.Store({
       onStatus: status,
@@ -478,6 +516,6 @@
     if (root.claude && root.claude.use) root.claude.use('sample').then(async (s) => { sample = s; if (s) photoOk = !!(await s.limits().catch(() => ({}))).images; }).catch(() => {});
   }
   const hot = root.claude && root.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => ({ draft: main ? null : ui.draft }));
+  if (hot && hot.snapshot) hot.snapshot(() => ({ draft: main ? null : ui.draft, work: coach ? coach.save() : null }));
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
 })(globalThis);

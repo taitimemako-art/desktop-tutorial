@@ -18,6 +18,7 @@
       profile: { sex: pick(p.sex, ['m', 'f'], 'f'), age: num(p.age, 10, 100, 30), h: num(p.h, 100, 230, 165), w: num(p.w, 25, 300, 60), act: pick(p.act, ['sit', 'move', 'labor'], 'sit'), goal: pick(p.goal, ['lose', 'easy', 'keep', 'gain'], 'keep') },
       mon: { name: String(x.name || 'มอน').slice(0, 20), gen: num(x.gen, 1, 999, 1), form: MF.forms[x.form] ? x.form : 'egg', exp: num(x.exp, 0, 1e6, 0), stats: (({ exp, ...s }) => s)(gainOf(x.stats)), miss: num(x.miss, 0, 9, 0), born: isKey(x.born) ? x.born : today },
       book: Object.fromEntries(Object.entries(m.book || {}).filter(([k, v]) => MF.forms[k] && isKey(v))),
+      level: num(m.level, 1, 3, 1),
       lastDay: isKey(m.lastDay) ? m.lastDay : today,
       weights: (m.weights || []).filter((w) => isKey(w.d)).map((w) => ({ d: w.d, w: num(w.w, 25, 300, 60) })),
       custom: (m.custom || []).slice(0, 100).map(food), recent: (m.recent || []).slice(0, 12).map(String),
@@ -29,6 +30,7 @@
     if (!d || !isKey(d.date)) return null;
     return {
       date: d.date, water: num(d.water, 0, 30, 0), bonus: !!d.bonus, closed: !!d.closed,
+      workout: d.workout && MF.plans[d.workout.id] ? { id: d.workout.id, level: num(d.workout.level, 1, 3, 1) } : null,
       claimed: (d.claimed || []).filter((k) => MF.missions[k]),
       foods: (d.foods || []).map((f) => ({ id: String(f.id), at: String(f.at || ''), meal: ['breakfast', 'lunch', 'dinner', 'snack'].includes(f.meal) ? f.meal : 'snack', name: String(f.name).slice(0, 60), unit: String(f.unit || '').slice(0, 30), qty: num(f.qty, 0.1, 50, 1), kcal: num(f.kcal, 0, 20000, 0), p: num(f.p, 0, 2000, 0), c: num(f.c, 0, 4000, 0), f: num(f.f, 0, 2000, 0), cat: String(f.cat || 'custom'), tags: tagsOf(f.tags), gain: gainOf(f.gain) })),
       ex: (d.ex || []).map((x) => ({ id: String(x.id), at: String(x.at || ''), name: String(x.name).slice(0, 60), type: ['cardio', 'strength', 'calm'].includes(x.type) ? x.type : 'cardio', min: num(x.min, 1, 600, 1), kcal: num(x.kcal, 0, 20000, 0), gain: gainOf(x.gain) })),

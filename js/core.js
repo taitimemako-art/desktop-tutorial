@@ -58,11 +58,11 @@
   }
 
   /* ---------- สถานะ ---------- */
-  const newDay = (date) => ({ date, foods: [], ex: [], water: 0, claimed: [], bonus: false, closed: false });
+  const newDay = (date) => ({ date, foods: [], ex: [], water: 0, claimed: [], bonus: false, closed: false, workout: null });
   const newMon = (name, gen = 1, date = dateKey()) => ({ name, gen, form: 'egg', exp: 0, stats: zero(), miss: 0, born: date });
   const newMain = (profile, name, date = dateKey()) => ({
     v: 1, profile, mon: newMon(name, 1, date), book: { egg: date }, lastDay: date,
-    weights: [{ d: date, w: profile.w }], custom: [], recent: [],
+    level: 1, weights: [{ d: date, w: profile.w }], custom: [], recent: [],
   });
 
   function apply(mon, gain, sign = 1) {

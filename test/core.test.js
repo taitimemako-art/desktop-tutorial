@@ -2,7 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../js/data.js');
-const MF = require('../js/core.js');
+require('../js/core.js');
+const MF = require('../js/workout.js');
 
 const P = { sex: 'm', age: 30, h: 175, w: 70, act: 'sit', goal: 'keep' };
 const food = (name) => MF.foods.find((f) => f.name === name);
@@ -107,4 +108,33 @@ test('วันนับต่อเนื่อง', () => {
   const days = {}; for (const k of ['2026-12-22', '2026-12-23', '2026-12-24']) { days[k] = MF.newDay(k); eat(days[k], 'ไข่ต้ม'); }
   assert.equal(MF.streak(days, '2026-12-25'), 3);
   assert.equal(MF.streak(days, '2026-12-26'), 0);
+});
+
+test('ภารกิจฝึก: ทุกโปรแกรมใช้ท่าที่มีอยู่จริง มีวิธีทำ และเวลาสมเหตุสมผล', () => {
+  for (const id of Object.keys(MF.plans)) for (const lv of [1, 2, 3]) {
+    const w = MF.workout(id, lv);
+    assert.ok(w.min >= 4 && w.min <= 30, `${id} ระดับ ${lv}: ${w.min} นาที`);
+    for (const s of w.steps) if (s.kind === 'move') { const m = MF.moves[s.move]; assert.ok(m.how.length >= 2 && m.easy && (s.reps || s.sec)); }
+    assert.equal(w.steps.filter((s) => s.round).length, w.rounds * w.count);
+    assert.equal(w.steps.at(-1).move, 'breath');
+  }
+  for (const [id, m] of Object.entries(MF.moves)) {
+    const a = m.reps || m.sec; assert.ok(a[0] <= a[1] && a[1] <= a[2], id);
+    for (const p of m.pose) assert.equal(p.length, 18, id);
+  }
+});
+
+test('ภารกิจฝึก: หมุนครบทุกโปรแกรมใน 6 วัน และคงที่ในวันเดียวกัน', () => {
+  const seen = new Set(); for (let i = 0; i < 6; i++) seen.add(MF.planOf(MF.addDays('2026-12-29', i)));
+  assert.equal(seen.size, 6); assert.equal(MF.planOf('2026-12-25'), MF.planOf('2026-12-25'));
+});
+
+test('ภารกิจฝึก: คิดเวลาตามที่ทำจริง กดผ่านรัวๆ หรือเปิดทิ้งไว้ไม่ได้เวลาเกิน', () => {
+  const w = MF.workout('lower', 1), all = w.steps.map((s) => ({ s: s.est }));
+  assert.deepEqual(MF.credit(w, all), { min: w.min, done: 10, total: 10, full: true });
+  assert.equal(MF.credit(w, w.steps.map(() => ({ s: 0.5 }))).min, 1);
+  assert.ok(MF.credit(w, w.steps.map(() => ({ s: 9999 }))).min <= Math.ceil(w.min * 1.5));
+  assert.equal(MF.credit(w, w.steps.map(() => ({ s: 30, skip: true }))).min, 0);
+  const half = w.steps.map((s, i) => ({ s: s.est, skip: i > w.steps.length / 2 }));
+  assert.equal(MF.credit(w, half).full, false);
 });
