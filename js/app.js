@@ -378,11 +378,15 @@
   }
   function status(kind) {
     const S = {
-      slow: 'เชื่อมต่อที่เก็บข้อมูลช้ากว่าปกติ กำลังลองต่อให้', failed: 'เปิดที่เก็บข้อมูลไม่ได้ ปิดแล้วเปิดหน้านี้ใหม่อีกครั้ง', device: 'ตอนนี้บันทึกในเบราว์เซอร์นี้เท่านั้น เข้าสู่ระบบ claude.ai เพื่อใช้ได้ทุกเครื่อง',
+      slow: 'เชื่อมต่อที่เก็บข้อมูลช้ากว่าปกติ กำลังลองต่อให้', failed: 'เปิดที่เก็บข้อมูลไม่ได้ ปิดแล้วเปิดหน้านี้ใหม่อีกครั้ง', device: 'บันทึกไว้ในเบราว์เซอร์นี้เท่านั้น เปลี่ยนเครื่องหรือล้างข้อมูลเบราว์เซอร์แล้วจะไม่ตามไป',
+      choose: 'เชื่อมต่อที่เก็บข้อมูลช้ากว่าปกติ จะรอต่อหรือเริ่มเล่นโดยเก็บไว้ในเบราว์เซอร์นี้ก็ได้',
       memory: 'เบราว์เซอร์นี้ไม่ให้เก็บข้อมูล ปิดหน้าแล้วข้อมูลจะหาย', unsaved: 'ยังบันทึกรายการล่าสุดไม่ได้', full: 'พื้นที่เก็บข้อมูลเต็ม รายการล่าสุดยังไม่ถูกบันทึก', lost: 'การเชื่อมต่อหลุด รายการใหม่อาจไม่ถูกบันทึก เปิดหน้านี้ใหม่เพื่อเชื่อมต่อ',
     };
+    const seen = () => { try { return localStorage.getItem('monfit:seen'); } catch { return null; } };
+    if (kind === 'device' && seen()) kind = 'ok';
     const p = $('status'); p.hidden = !S[kind]; p.textContent = S[kind] || '';
-    if (kind === 'unsaved') { const b = document.createElement('button'); b.textContent = 'ลองอีกครั้ง'; b.dataset.act = 'retry'; p.append(b); }
+    const btn = { unsaved: ['ลองอีกครั้ง', 'retry'], choose: ['เริ่มเล่นเลย', 'useLocal'], device: ['เข้าใจแล้ว', 'seen'] }[kind];
+    if (btn) { const b = document.createElement('button'); b.textContent = btn[0]; b.dataset.act = btn[1]; p.append(b); }
   }
 
   /* ---------- วาดหน้า ---------- */
@@ -409,7 +413,8 @@
     skins: skinsSheet, skin: (b) => skinSheet(b.dataset.v), skinCut: () => skinPick(!ui.skin.cut),
     async skinSave(b) { const { form, img } = ui.skin, next = b.dataset.v; await putSkin({ form, img, name: $('skName').value.trim().slice(0, 24) }); if (next) skinSheet(next); else skinsSheet(); toast('บันทึกแล้ว'); },
     async skinReset() { const f = ui.skin.form; await putSkin({ form: f, img: '', name: '' }); skinSheet(f); },
-    close: closeSheet, food: foodSheet, train: exSheet, evolve: doEvolve, back: foodSheet, custom: customSheet, ai: aiSheet, askAi, retry: () => store.retry(),
+    close: closeSheet, food: foodSheet, train: exSheet, evolve: doEvolve, back: foodSheet, custom: customSheet, ai: aiSheet, askAi, retry: () => store.retry(), useLocal: () => { $('status').hidden = true; store.useLocal(); },
+    seen: () => { try { localStorage.setItem('monfit:seen', '1'); } catch { /* แค่ซ่อนรอบนี้ */ } $('status').hidden = true; },
     drink: () => { const w = dayOf(today()).water + 1; setWater(w); toast(`น้ำแก้วที่ ${w}`, () => setWater(w - 1)); },
     cup: (b) => { const v = +b.dataset.v, w = dayOf(today()).water; setWater(v === w ? v - 1 : v); },
     claim: (b) => claim(b.dataset.v), del: (b) => remove(ui.date || today(), b.dataset.k, b.dataset.v), form: (b) => formSheet(b.dataset.v),
