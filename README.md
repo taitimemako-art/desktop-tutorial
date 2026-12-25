@@ -1,5 +1,11 @@
-# Welcome to GitHub Desktop!
+# รายรับรายจ่าย
 
-This is your README. READMEs are where you can communicate what your project is and how to use it.
+แอปจดรายรับรายจ่ายสำหรับมือถือ (PWA) ใช้ออฟไลน์ได้ ข้อมูลเก็บในเบราว์เซอร์ของเครื่องเท่านั้น ไม่มีการส่งออกไปที่ใด
 
-Write your name on line 6, save it, and then head back to GitHub Desktop.
+- เพิ่ม แก้ไข ลบ รายรับ/รายจ่าย แยกหมวด
+- สรุปยอดรายเดือน และสัดส่วนรายจ่ายตามหมวด
+- สำรองและนำเข้าข้อมูล (JSON) และส่งออก CSV
+
+ลองในเครื่อง: `python3 -m http.server 8000` แล้วเปิด http://localhost:8000
+
+แก้หมวดได้ที่ `CATS` ใน `app.js`

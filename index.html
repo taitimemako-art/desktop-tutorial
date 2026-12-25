@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>รายรับรายจ่าย</title>
+<meta name="description" content="จดรายรับรายจ่าย เก็บข้อมูลไว้ในเครื่อง">
+<meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121715" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="รายรับรายจ่าย">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button class="icon" id="prev" aria-label="เดือนก่อนหน้า">‹</button>
+  <h1 id="month" aria-live="polite"></h1>
+  <button class="icon" id="next" aria-label="เดือนถัดไป">›</button>
+</header>
+<main>
+  <section class="summary" aria-label="สรุปเดือนนี้">
+    <p class="label">คงเหลือของเดือน</p>
+    <p class="balance" id="balance"></p>
+    <dl>
+      <div><dt>รายรับ</dt><dd class="income" id="income"></dd></div>
+      <div><dt>รายจ่าย</dt><dd id="expense"></dd></div>
+    </dl>
+  </section>
+  <section id="catSection">
+    <h2>จ่ายไปกับอะไร</h2>
+    <ul id="cats"></ul>
+  </section>
+  <section>
+    <h2>รายการ</h2>
+    <div id="list"></div>
+    <p id="empty">เดือนนี้ยังไม่มีรายการ แตะ “เพิ่มรายการ” เพื่อเริ่มจด</p>
+  </section>
+  <details>
+    <summary>สำรองข้อมูล</summary>
+    <p>ข้อมูลอยู่ในเครื่องนี้เท่านั้น ควรบันทึกไฟล์สำรองเก็บไว้เป็นระยะ</p>
+    <div class="row">
+      <button id="backup">บันทึกไฟล์สำรอง</button>
+      <button id="restore">นำไฟล์สำรองเข้า</button>
+      <button id="csv">ส่งออก CSV (Excel)</button>
+    </div>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </details>
+</main>
+<div class="bar"><button class="primary" id="add">เพิ่มรายการ</button></div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="form" novalidate>
+    <div class="dlghead"><h2 id="dlgTitle"></h2><button type="button" class="icon" id="close" aria-label="ปิด">×</button></div>
+    <fieldset class="seg"><legend class="sr">ประเภท</legend>
+      <label><input type="radio" name="type" value="expense"><span>รายจ่าย</span></label>
+      <label><input type="radio" name="type" value="income"><span>รายรับ</span></label>
+    </fieldset>
+    <label class="field">จำนวนเงิน (บาท)
+      <input name="amount" id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="error"></label>
+    <fieldset class="chips"><legend>หมวด</legend><div id="chips"></div></fieldset>
+    <label class="field">วันที่ <input name="date" type="date"></label>
+    <label class="field">บันทึก (ไม่ใส่ก็ได้) <input name="note" maxlength="100" autocomplete="off"></label>
+    <p id="error" role="alert"></p>
+    <button class="primary">บันทึก</button>
+    <button type="button" class="danger" id="del">ลบรายการนี้</button>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
