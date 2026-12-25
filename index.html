@@ -84,6 +84,8 @@
 <dialog id="petDlg" aria-labelledby="petTitle">
   <div class="dlghead"><h2 id="petTitle">เลือกเพื่อนของเรา</h2><button type="button" class="icon" id="petClose" aria-label="ปิด">×</button></div>
   <fieldset><legend>สีของแอปจะเปลี่ยนตามเพื่อนที่เลือก</legend><div id="petGrid"></div></fieldset>
+  <p id="petSize" role="status"></p>
+  <label class="field">อ้วนเต็มที่เมื่อมีเงินสะสม (บาท) <input id="petGoal" inputmode="decimal" autocomplete="off"></label>
   <label class="switch"><span>ให้เดินเล่นบนจอ<small>แตะเพื่อเล่นด้วย หรือลากไปวางตรงไหนก็ได้</small></span><input type="checkbox" role="switch" id="petWalk"></label>
   <button type="button" class="primary" id="petDone">เสร็จแล้ว</button>
 </dialog>

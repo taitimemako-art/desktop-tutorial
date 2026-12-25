@@ -36,18 +36,18 @@ const Pets = (() => {
   };
   function svg(id) {
     const p = ALL[id], ink = '#3d2433', ex = p.eyeX || 22, ey = p.eyeY || 50, l = 60 - ex, r = 60 + ex, my = p.mouthY || 0;
-    return `<svg viewBox="-6 -28 134 134" aria-hidden="true"><g class="tail">${p.tail}</g>
-<g fill="${p.limb}"><rect class="leg" x="30" y="82" width="17" height="20" rx="7"/><rect class="leg two-step" x="73" y="82" width="17" height="20" rx="7"/></g>
-${p.ears}<ellipse cx="60" cy="56" rx="47" ry="39" fill="${p.body}"${p.line ? ` stroke="${p.line}" stroke-width="2"` : ''}/>
-${id === 'frog' ? p.ears : ''}${p.face}
+    return `<svg viewBox="-6 -28 134 134" aria-hidden="true">${id === 'penguin' ? `<g class="fit-body">${p.tail}</g>` : `<g class="fit-tail"><g class="tail">${p.tail}</g></g>`}
+<g class="fit-head" fill="${p.limb}"><rect class="leg" x="30" y="82" width="17" height="20" rx="7"/><rect class="leg two-step" x="73" y="82" width="17" height="20" rx="7"/></g>
+<g class="fit-head">${p.ears}</g><g class="fit-body"><ellipse cx="60" cy="56" rx="47" ry="39" fill="${p.body}"${p.line ? ` stroke="${p.line}" stroke-width="2"` : ''}/>${id === 'penguin' ? p.face : ''}</g>
+<g class="fit-head">${id === 'frog' ? p.ears : ''}${id === 'penguin' ? '' : p.face}
 <g class="eyes" fill="${ink}"><circle cx="${l}" cy="${ey}" r="4.5"/><circle cx="${r}" cy="${ey}" r="4.5"/><g fill="#fff"><circle cx="${l + 1.6}" cy="${ey - 1.6}" r="1.5"/><circle cx="${r + 1.6}" cy="${ey - 1.6}" r="1.5"/></g></g>
 <g class="happy">${stroke(`M${l - 6} ${ey + 2}q6-8 12 0M${r - 6} ${ey + 2}q6-8 12 0`, ink, 3.5)}</g>
 ${oval(29, 63, 7, 4.5, p.cheek)}${oval(91, 63, 7, 4.5, p.cheek)}${p.nose}
 <g class="smile">${stroke(`M52 ${77 + my}q8 7 16 0`, ink)}</g><g class="frown">${stroke(`M53 ${81 + my}q7-6 14 0`, ink)}</g>
-<g class="worry">${id === 'frog' ? '' : stroke(`M${l - 7} ${ey - 9}l10-4M${r + 7} ${ey - 9}l-10-4`, ink)}<path d="M102 27q6 8 0 11t-5-4 5-7" fill="#6fc3ea"/></g></svg>`;
+<g class="worry">${id === 'frog' ? '' : stroke(`M${l - 7} ${ey - 9}l10-4M${r + 7} ${ey - 9}l-10-4`, ink)}<path d="M102 27q6 8 0 11t-5-4 5-7" fill="#6fc3ea"/></g></g></svg>`;
   }
 
-  let state = { id: 'pig', walk: !matchMedia('(prefers-reduced-motion: reduce)').matches };
+  let state = { id: 'pig', goal: 2000000, walk: !matchMedia('(prefers-reduced-motion: reduce)').matches };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && Object.hasOwn(ALL, s.id)) state = { ...state, ...s };
@@ -56,6 +56,22 @@ ${oval(29, 63, 7, 4.5, p.cheek)}${oval(91, 63, 7, 4.5, p.cheek)}${p.nose}
     state = { ...state, ...change };
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* only the choice is lost */ }
   }
+  if (!Number.isSafeInteger(state.goal) || state.goal <= 0) state.goal = 2000000;
+
+  // Body size follows total savings: 0 or less is thinnest, `goal` (in satang) is fattest.
+  let savings = null;
+  const fatness = () => savings === null ? .5 : Math.max(0, Math.min(1, savings / state.goal));
+  function shape() {
+    const f = fatness(), w = f < .5 ? .76 + f * .48 : 1 + (f - .5) * .56;
+    const vars = { '--body-w': w, '--body-h': .95 + f * .13, '--head-w': 1 + (w - 1) * .6, '--tail-x': `${(w - 1) * 47}px` };
+    for (const el of document.querySelectorAll('.live')) for (const k in vars) el.style.setProperty(k, vars[k]);
+    const look = f <= 0 ? 'ผอมแห้ง หิวเงินแล้ว' : f < .35 ? 'ยังผอมเพรียว' : f < .7 ? 'หุ่นกำลังดี' : f < 1 ? 'เริ่มอ้วนกลม' : 'อ้วนปุ๊กเต็มที่';
+    document.getElementById('petSize').textContent = savings === null
+      ? 'ยังไม่มีรายการ จดแล้วหุ่นจะเปลี่ยนตามเงินสะสม' : `เงินสะสม ${money(savings)} ${ALL[state.id].name}${look}`;
+  }
+  // null = nothing recorded yet, which shows the normal shape.
+  function feed(total) { savings = total; shape(); }
+
   function theme() {
     document.documentElement.dataset.pet = state.id;
     document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => { m.content = ALL[state.id].bg[i]; });
@@ -125,7 +141,8 @@ ${oval(29, 63, 7, 4.5, p.cheek)}${oval(91, 63, 7, 4.5, p.cheek)}${p.nose}
       pet.classList.remove('held');
       if (moved) savePlace();
       else if (e.type === 'pointerup') {
-        speak(LINES[Math.floor(Math.random() * LINES.length)]);
+        const f = fatness(), lines = [...LINES, ...(f >= .7 ? ['อิ่มจังเลย', 'พุงจะแตกแล้ว'] : f < .35 ? ['หิวจังเลย', 'ขอกินเหรียญหน่อย'] : [])];
+        speak(lines[Math.floor(Math.random() * lines.length)]);
         body.classList.remove('hop'); void body.offsetWidth; body.classList.add('hop');
       }
       rest(moved ? 10000 : 3000);
@@ -139,6 +156,7 @@ ${oval(29, 63, 7, 4.5, p.cheek)}${oval(91, 63, 7, 4.5, p.cheek)}${p.nose}
     function show() {
       theme();
       body.innerHTML = $('petFace').innerHTML = svg(state.id);
+      shape();
     }
     $('petGrid').innerHTML = Object.entries(ALL).map(([id, p]) =>
       `<label><input type="radio" name="pet" value="${id}"><span>${svg(id)}${p.name}</span></label>`).join('');
@@ -148,6 +166,13 @@ ${oval(29, 63, 7, 4.5, p.cheek)}${oval(91, 63, 7, 4.5, p.cheek)}${p.nose}
     $('petWalk').onchange = e => {
       set({ walk: e.target.checked });
       if (state.walk) rest(600); else { halt(); savePlace(); }
+    };
+    const goalText = () => { $('petGoal').value = (state.goal / 100).toLocaleString('en-US'); };
+    goalText();
+    $('petGoal').onchange = e => {
+      const goal = parseAmount(e.target.value);
+      if (goal) { set({ goal }); shape(); }
+      goalText();
     };
     $('petBtn').onclick = () => $('petDlg').showModal();
     $('petClose').onclick = $('petDone').onclick = () => $('petDlg').close();
@@ -160,5 +185,5 @@ ${oval(29, 63, 7, 4.5, p.cheek)}${oval(91, 63, 7, 4.5, p.cheek)}${p.nose}
     }
     rest(2500);
   }
-  return { start };
+  return { start, feed };
 })();

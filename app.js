@@ -88,6 +88,8 @@ function render() {
   $('balance').textContent = money(inc - exp);
 
   mood(inc, exp, items.length > 0);
+  const today = iso(new Date()), past = entries.filter(e => e.date <= today);
+  Pets.feed(past.length ? past.reduce((t, e) => t + (e.type === 'income' ? e.amount : -e.amount), 0) : null);
 
   const byCat = new Map();
   for (const e of items) if (e.type === 'expense') byCat.set(e.category, (byCat.get(e.category) || 0) + e.amount);
