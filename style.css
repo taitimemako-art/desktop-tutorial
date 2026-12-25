@@ -4,6 +4,19 @@
 @font-face{font-family:Mali;font-weight:600;font-display:swap;src:url(fonts/mali-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F,U+2212}
 :root{color-scheme:light dark;--bg:#ffe9ee;--dot:#ffd9e2;--card:#fff;--ink:#4a2538;--mute:#80566a;--line:#f6d3dc;--main:#c8386a;--on:#fff;--green:#1b7a5a;--bar:#e0709a;--red:#b3262b}
 @media(prefers-color-scheme:dark){:root{--bg:#231820;--dot:#2e202a;--card:#33242e;--ink:#fdeaf0;--mute:#cda9b8;--line:#4d3845;--main:#ff9dbb;--on:#43152a;--green:#86dcb8;--bar:#ff9dbb;--red:#ffa09c}}
+/* One theme per pet; the pig uses the defaults above */
+[data-pet=cat]{--bg:#ffefdf;--dot:#ffe0c2;--ink:#4a2d1a;--mute:#7f5a40;--line:#f3d9bf;--main:#b8500f;--bar:var(--main)}
+[data-pet=rabbit]{--bg:#f0eafe;--dot:#e3d8fc;--ink:#35284f;--mute:#66577f;--line:#dfd5f3;--main:#7146bd;--bar:var(--main)}
+[data-pet=bear]{--bg:#fff3c9;--dot:#ffe79d;--ink:#46301a;--mute:#755b36;--line:#efdda6;--main:#8a5a1c;--bar:var(--main)}
+[data-pet=frog]{--bg:#e2f6e4;--dot:#cdedd0;--ink:#1d3d2a;--mute:#4c6b57;--line:#cbe6ce;--main:#237a45;--bar:var(--main)}
+[data-pet=penguin]{--bg:#e0f1fc;--dot:#c9e6f8;--ink:#1d3550;--mute:#4b657f;--line:#c9e0ef;--main:#1f6aa5;--bar:var(--main)}
+@media(prefers-color-scheme:dark){
+[data-pet=cat]{--bg:#211812;--dot:#2c2018;--card:#33261d;--ink:#fdeee0;--mute:#cfb09a;--line:#4d3a2d;--main:#ffb27a;--on:#40200a}
+[data-pet=rabbit]{--bg:#1b1724;--dot:#251f31;--card:#2d263b;--ink:#f1ebff;--mute:#b9aacf;--line:#433a55;--main:#c7a8ff;--on:#2b1554}
+[data-pet=bear]{--bg:#1f1a10;--dot:#2a2316;--card:#322a1b;--ink:#fbf1d9;--mute:#c9b78e;--line:#4b402b;--main:#f2c25e;--on:#3b2806}
+[data-pet=frog]{--bg:#121c16;--dot:#1a271f;--card:#22322a;--ink:#e6f6ea;--mute:#a3c0ad;--line:#35493d;--main:#86dc9f;--on:#0c3019}
+[data-pet=penguin]{--bg:#111a23;--dot:#192531;--card:#21303f;--ink:#e6f2fb;--mute:#a2b9cc;--line:#344859;--main:#8ccaf5;--on:#0a2b44}
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg) radial-gradient(var(--dot) 5px,#0000 5.5px) 0 0/36px 36px;color:var(--ink);font:16px/1.6 Mali,system-ui,-apple-system,"Noto Sans Thai","Thonburi",sans-serif;padding:env(safe-area-inset-top) 16px calc(100px + env(safe-area-inset-bottom))}
@@ -71,12 +84,14 @@ input:focus-visible+span{outline:3px solid var(--bar);outline-offset:2px}
 #optionList{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 
 /* Mascot, icon tiles and card shapes */
-.mascot{display:flex;align-items:center;gap:14px;padding:0 8px;margin-bottom:-9px}
-#pig{width:112px;flex:none}
-#pig .happy,#pig .worry,#pig .frown,#pig.glad .eyes{display:none}
-#pig.glad .happy,#pig.worried .worry,#pig.worried .frown{display:inline}
-#pig.worried .smile{display:none}
-#say{position:relative;text-wrap:balance;background:var(--card);border-radius:18px;padding:10px 14px;margin-bottom:16px;font-size:15px;line-height:1.5}
+.mascot{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+#petBtn{position:relative;flex:none;width:96px;height:96px;padding:4px;border-radius:50%}
+#petBtn svg{display:block;width:100%;margin-top:-12px}
+.tag{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);background:var(--main);color:var(--on);font-size:13px;line-height:1.5;padding:1px 10px;border-radius:12px;white-space:nowrap}
+.happy,.worry,.frown,[data-mood=glad] .live .eyes{display:none}
+[data-mood=glad] .live .happy,[data-mood=worried] .live .worry,[data-mood=worried] .live .frown{display:inline}
+[data-mood=worried] .live .smile{display:none}
+#say{position:relative;text-wrap:balance;background:var(--card);border-radius:18px;padding:10px 14px;font-size:15px;line-height:1.5}
 #say::before{content:"";position:absolute;left:-7px;top:calc(50% - 8px);width:16px;height:16px;background:inherit;transform:rotate(45deg);border-radius:3px}
 .summary,#cats,#empty,#list:not(:empty){background:var(--card);border-radius:24px}
 #cats{padding:10px 16px}
@@ -91,9 +106,39 @@ input:focus-visible+span{outline:3px solid var(--bar);outline-offset:2px}
 .field input{border-width:2px;border-radius:16px}
 dialog{border-radius:28px 28px 0 0}
 @media(prefers-reduced-motion:no-preference){
-#pig .eyes{animation:blink 5s infinite;transform-origin:60px 50px}
-#pig .tail{animation:wag 2.5s ease-in-out infinite;transform-origin:105px 58px}
+.live .eyes{animation:blink 5s infinite;transform-box:fill-box;transform-origin:center}
+.live .tail{animation:wag 2.5s ease-in-out infinite;transform-box:fill-box;transform-origin:0 60%}
+.walking svg{animation:bob .5s ease-in-out infinite}
+.walking .leg{animation:leg .5s ease-in-out infinite}
+.walking .two-step{animation-delay:-.25s}
+.hop{animation:hop .5s ease-out}
+@keyframes bob{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg) translateY(-2px)}}
+@keyframes leg{50%{transform:translateY(-7px)}}
+@keyframes hop{40%{transform:translateY(-22px) scale(1.05,.97)}80%{transform:scale(1.08,.9)}}
 .primary{transition:transform .12s}.primary:active{transform:scale(.97)}
 @keyframes blink{0%,95%,100%{transform:none}97.5%{transform:scaleY(.1)}}
 @keyframes wag{50%{transform:rotate(14deg)}}
 }
+
+/* Wandering pet */
+#pet{position:fixed;left:0;top:0;z-index:2;width:76px;height:76px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;will-change:transform}
+#pet svg{display:block;width:100%;pointer-events:none;filter:drop-shadow(0 3px 3px #0003)}
+#pet.right #petBody{scale:-1 1}
+#pet.held{cursor:grabbing}
+#pet.held svg{transform:scale(1.18) rotate(-6deg)}
+#petSay{position:absolute;bottom:100%;left:50%;transform:translateX(calc(-50% + var(--shift,0px)));background:var(--ink);color:var(--bg);font-size:14px;line-height:1.4;padding:5px 12px;border-radius:14px;white-space:nowrap;pointer-events:none}
+#petSay.below{bottom:auto;top:100%}
+#petSay:empty{display:none}
+#toast{z-index:3}
+#petGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
+#petGrid label{position:relative}
+#petGrid input{position:absolute;opacity:0}
+#petGrid span{display:block;text-align:center;font-size:14px;color:var(--ink);padding:8px 4px;border:2px solid var(--line);border-radius:20px;cursor:pointer}
+#petGrid svg{display:block;width:72px;max-width:100%;margin:0 auto 4px}
+#petGrid input:checked+span{background:var(--bg);border-color:var(--main)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;margin-bottom:16px;cursor:pointer}
+.switch small{display:block;color:var(--mute)}
+.switch input{appearance:none;-webkit-appearance:none;flex:none;width:54px;height:32px;margin:0;border-radius:16px;background:var(--mute);position:relative;cursor:pointer}
+.switch input::before{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:var(--card);transition:left .15s}
+.switch input:checked{background:var(--main)}
+.switch input:checked::before{left:26px}

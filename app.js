@@ -74,7 +74,7 @@ function mood(inc, exp, any) {
     : exp > inc ? ['worried', inc ? 'เดือนนี้จ่ายเกินรายรับแล้วนะ' : 'จดรายจ่ายไว้แล้ว อย่าลืมจดรายรับด้วยนะ']
       : exp > inc * .8 ? ['', 'ใช้ไปเกิน 80% ของรายรับแล้ว ค่อยๆ ใช้นะ']
         : ['glad', 'ยังมีเงินเหลือเก็บ เก่งมาก!'];
-  $('pig').setAttribute('class', inc || !any ? face : '');
+  document.documentElement.dataset.mood = inc || !any ? face : '';
   $('say').textContent = words;
 }
 function render() {
@@ -283,4 +283,5 @@ $('file').onchange = async ev => {
 addEventListener('storage', e => { if (e.key === KEY) { entries = load(); render(); } });
 
 render();
+Pets.start();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

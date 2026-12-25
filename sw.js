@@ -1,6 +1,6 @@
 // Serve from cache at once (works offline), and refresh the cache for the next launch.
-const PREFIX = 'money-tracker-', CACHE = PREFIX + 'v3', OCR = PREFIX + 'ocr-7.0.0';
-const FILES = ['./', 'style.css', 'app.js', 'receipt.js', 'manifest.webmanifest',
+const PREFIX = 'money-tracker-', CACHE = PREFIX + 'v4', OCR = PREFIX + 'ocr-7.0.0';
+const FILES = ['./', 'style.css', 'app.js', 'pets.js', 'receipt.js', 'manifest.webmanifest',
   'fonts/mali-thai-400-normal.woff2', 'fonts/mali-thai-600-normal.woff2', 'fonts/mali-latin-400-normal.woff2', 'fonts/mali-latin-600-normal.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
