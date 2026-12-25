@@ -47,7 +47,8 @@ ${oval(29, 63, 7, 4.5, p.cheek)}${oval(91, 63, 7, 4.5, p.cheek)}${p.nose}
 <g class="worry">${id === 'frog' ? '' : stroke(`M${l - 7} ${ey - 9}l10-4M${r + 7} ${ey - 9}l-10-4`, ink)}<path d="M102 27q6 8 0 11t-5-4 5-7" fill="#6fc3ea"/></g></g></svg>`;
   }
 
-  let state = { id: 'pig', goal: 2000000, walk: !matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const DEFAULT_GOAL = 1000000; // satang
+  let state = { id: 'pig', goal: DEFAULT_GOAL, walk: !matchMedia('(prefers-reduced-motion: reduce)').matches };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && Object.hasOwn(ALL, s.id)) state = { ...state, ...s };
@@ -56,7 +57,8 @@ ${oval(29, 63, 7, 4.5, p.cheek)}${oval(91, 63, 7, 4.5, p.cheek)}${p.nose}
     state = { ...state, ...change };
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* only the choice is lost */ }
   }
-  if (!Number.isSafeInteger(state.goal) || state.goal <= 0) state.goal = 2000000;
+  // Only a goal the user typed is kept; otherwise follow the current default.
+  if (!state.goalSet || !Number.isSafeInteger(state.goal) || state.goal <= 0) state.goal = DEFAULT_GOAL;
 
   // Body size follows total savings: 0 or less is thinnest, `goal` (in satang) is fattest.
   let savings = null;
@@ -171,7 +173,7 @@ ${oval(29, 63, 7, 4.5, p.cheek)}${oval(91, 63, 7, 4.5, p.cheek)}${p.nose}
     goalText();
     $('petGoal').onchange = e => {
       const goal = parseAmount(e.target.value);
-      if (goal) { set({ goal }); shape(); }
+      if (goal) { set({ goal, goalSet: true }); shape(); }
       goalText();
     };
     $('petBtn').onclick = () => $('petDlg').showModal();
